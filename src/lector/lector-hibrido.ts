@@ -30,29 +30,29 @@ export type Camino = "local" | "nube" | "no_reportado";
 /** Minimal surface of GenerativeModel we use; the real class satisfies it, tests pass a fake. */
 export type ModeloIA = Pick<GenerativeModel, "generateContent" | "initializeDeviceModel">;
 
+// Shape measured on the real device (prueba-a, Chrome 158, 2026-11-27): all-string fields were accepted as the on-device
+// response constraint and read correctly. So amount and date are asked "as printed" and normalised by the parser;
+// `confianza` is the only number. No min/max/ordering keywords: the parser validates the range, and keywords the
+// on-device decoder may not support are not worth the risk.
 export const ESQUEMA_LECTURA = Schema.object({
   properties: {
-    monto: Schema.number({ minimum: 0, description: "Amount paid in MXN as a plain number, 0 if not readable" }),
-    fecha: Schema.string({ description: "Receipt date as YYYY-MM-DD, empty string if not readable" }),
-    banco: Schema.string({ description: "Sending bank name, empty string if not visible" }),
-    clave_rastreo: Schema.string({ description: "Tracking key (clave de rastreo) exactly as printed, empty string if not visible" }),
-    confianza: Schema.number({ minimum: 0, maximum: 1, description: "Confidence from 0 to 1 that all fields are correct" }),
+    monto: Schema.string({ description: "Amount paid, exactly as printed, for example $1,250.00 MXN. Empty string if not readable" }),
+    fecha: Schema.string({ description: "Receipt date, exactly as printed. Empty string if not readable" }),
+    banco: Schema.string({ description: "Sending bank name. Empty string if not visible" }),
+    clave_rastreo: Schema.string({ description: "Tracking key (clave de rastreo) exactly as printed. Empty string if not visible" }),
+    confianza: Schema.number({ description: "Confidence from 0 to 1 that every field is correct" }),
   },
-  propertyOrdering: ["monto", "fecha", "banco", "clave_rastreo", "confianza"],
 });
-
-/** The same schema as plain JSON (what `toJSON()` sends to the cloud): `required` is explicit, no class instance involved. */
-export const ESQUEMA_LECTURA_JSON: object = JSON.parse(JSON.stringify(ESQUEMA_LECTURA));
 
 export const INSTRUCCION_LECTURA =
   "You are reading a photo or screenshot of a Mexican bank transfer receipt (SPEI) from a small-business demo. " +
   "Return ONLY a JSON object with these keys: " +
-  "monto (amount paid in MXN, plain number, no currency symbol or thousands separators, 0 if you cannot read it), " +
-  "fecha (receipt date as YYYY-MM-DD, empty string if you cannot read it), " +
+  "monto (the amount paid, exactly as printed, for example $1,250.00 MXN; empty string if you cannot read it), " +
+  "fecha (the receipt date, exactly as printed; empty string if you cannot read it), " +
   "banco (name of the sending bank, empty string if not visible), " +
   "clave_rastreo (the tracking key, called 'clave de rastreo', exactly as printed, empty string if not visible), " +
   "confianza (your confidence from 0 to 1 that every field above is correct). " +
-  "Never guess: if a field is not clearly visible, leave it empty (or 0) and lower confianza.";
+  "Never guess: if a field is not clearly visible, leave it empty and lower confianza.";
 
 export function crearModeloLector(ai: AI, modo: ModoIA, modeloNube: string = MODELO_NUBE_PREDETERMINADO): GenerativeModel {
   return getGenerativeModel(ai, {
@@ -62,9 +62,8 @@ export function crearModeloLector(ai: AI, modo: ModoIA, modeloNube: string = MOD
       model: modeloNube,
       generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA_LECTURA },
     },
-    // On-device model: the same schema as the response constraint (docs: "For on-device models, pass the schema";
-    // both a Schema helper object and a plain JSON schema are documented, the plain one avoids depending on toJSON()).
-    onDeviceParams: { promptOptions: { responseConstraint: ESQUEMA_LECTURA_JSON } },
+    // On-device model: the same Schema object as the response constraint, as in the docs (measured working on Chrome 158).
+    onDeviceParams: { promptOptions: { responseConstraint: ESQUEMA_LECTURA } },
   });
 }
 

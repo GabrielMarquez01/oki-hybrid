@@ -53,7 +53,8 @@ async function construirProveedor(): Promise<void> {
   if (import.meta.env.DEV && parametros.has("simulado")) {
     const { lectorSimulado, mensajeSimulado } = await import("./ui/simulado");
     const camino: Camino = parametros.get("simulado") === "nube" ? "nube" : parametros.get("simulado") === "local" ? "local" : "no_reportado";
-    proveedor = { lector: (modo) => lectorSimulado(modo, camino), modeloMensaje: () => mensajeSimulado() };
+    const lento = Number(parametros.get("lento") ?? 0) || 0;
+    proveedor = { lector: (modo) => lectorSimulado(modo, camino, lento), modeloMensaje: () => mensajeSimulado() };
     estado.appCheck = "simulado";
     return;
   }
@@ -87,27 +88,38 @@ function limpiarVistaPrevia(): void {
   if (estado.analisis) URL.revokeObjectURL(estado.analisis.vistaPrevia);
 }
 
+let bytesEnCurso: Uint8Array | null = null;
+
 async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string): Promise<void> {
   const cobro = cobroSeleccionado();
   if (!cobro || cobro.estado === "pagado" || estado.analisis?.fase === "leyendo") return;
   limpiarVistaPrevia();
   const mi = ++ticket;
+  bytesEnCurso = bytes;
   estado.mensaje = null;
   estado.analisis = {
     cobroId: cobro.id,
     nombreArchivo: nombre,
     vistaPrevia: URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipoMime })),
     fase: proveedor ? "leyendo" : "error",
+    modo: estado.modo,
+    inicio: performance.now(),
     ...(proveedor ? {} : { error: estado.errorConfig ? TEXTOS[estado.idioma].faltaConfig(estado.errorConfig) : TEXTOS[estado.idioma].iniciando }),
     aprobado: false,
   };
   render();
   mostrarTrabajo();
+  await procesar(bytes, cobro.id, estado.modo, mi);
+}
+
+/** Reads `bytes` in `modo` and stores the outcome, unless a newer reading replaced this one in the meantime (`mi`). */
+async function procesar(bytes: Uint8Array, cobroId: string, modo: ModoIA, mi: number): Promise<void> {
   if (!proveedor) return;
   try {
-    const resultado = await proveedor.lector(estado.modo).leer(bytes);
+    const resultado = await proveedor.lector(modo).leer(bytes);
     if (mi !== ticket || !estado.analisis) return;
-    const actual = estado.cobros.find((c) => c.id === cobro.id) ?? cobro;
+    const actual = estado.cobros.find((c) => c.id === cobroId);
+    if (!actual) return;
     estado.analisis = { ...estado.analisis, fase: "listo", resultado, evaluacion: evaluarComprobante(resultado.lectura, actual, politicaDemo, estado.clavesUsadas) };
   } catch (error: unknown) {
     if (mi !== ticket || !estado.analisis) return;
@@ -203,6 +215,16 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
       }
       return;
     }
+    case "usar_nube": {
+      const a = estado.analisis;
+      if (!a || a.fase !== "leyendo" || a.modo !== "local_o_nube" || !bytesEnCurso || !proveedor) return;
+      // The SDK cannot cancel an on-device call: its late answer is ignored (the ticket moves on) and the cloud reads instead.
+      const mi = ++ticket;
+      estado.analisis = { ...a, inicio: performance.now() };
+      render();
+      await procesar(bytesEnCurso, a.cobroId, "solo_nube", mi);
+      return;
+    }
     case "descartar":
       limpiarVistaPrevia();
       ticket++;
@@ -268,5 +290,12 @@ contenedor.addEventListener("drop", (e) => {
   const archivo = e.dataTransfer?.files[0];
   if (archivo) void archivo.arrayBuffer().then((b) => leerArchivo(new Uint8Array(b), archivo.name, archivo.type));
 });
+
+// Elapsed-time counter for a reading in progress (updates only the counter, not the whole page).
+setInterval(() => {
+  const a = estado.analisis;
+  const nodo = document.getElementById("tiempo");
+  if (a?.fase === "leyendo" && nodo) nodo.textContent = TEXTOS[estado.idioma].tiempo(Math.floor((performance.now() - a.inicio) / 1000));
+}, 250);
 
 void construirProveedor().then(render);

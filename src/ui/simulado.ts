@@ -18,7 +18,9 @@ async function huella(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 8);
 }
 
-export function lectorSimulado(modo: ModoIA, camino: Camino): LectorHibrido {
+/** `lentoMs`: pretend the on-device reading is slow (as measured: 25 to 185 s on a memory-starved machine). */
+export function lectorSimulado(modo: ModoIA, camino: Camino, lentoMs = 0): LectorHibrido {
+  const enNube = modo === "solo_nube";
   return {
     modo,
     preparar: async (onProgreso) => {
@@ -30,9 +32,9 @@ export function lectorSimulado(modo: ModoIA, camino: Camino): LectorHibrido {
     async leer(bytes) {
       tipoDeImagen(bytes); // same input check as the real reader
       const inicio = performance.now();
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, enNube ? 700 : Math.max(700, lentoMs)));
       const respuesta = RESPUESTAS[await huella(bytes)] ?? { monto: 0, fecha: "", banco: "", clave_rastreo: "", confianza: 0.2 };
-      return { lectura: interpretarRespuesta(JSON.stringify(respuesta)), camino, ms: Math.round(performance.now() - inicio), textoCrudo: JSON.stringify(respuesta) };
+      return { lectura: interpretarRespuesta(JSON.stringify(respuesta)), camino: enNube ? "nube" : camino, ms: Math.round(performance.now() - inicio), textoCrudo: JSON.stringify(respuesta) };
     },
   };
 }

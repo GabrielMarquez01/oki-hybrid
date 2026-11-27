@@ -127,7 +127,12 @@ function vistaMensaje(m: EstadoMensaje | null, cobro: Cobro | undefined, copiado
 function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro, t: Textos): string {
   let cuerpo = "";
   if (a.fase === "leyendo") {
-    cuerpo = `<p class="leyendo" aria-live="polite"><span class="giro" aria-hidden="true"></span> ${esc(t.leyendo)}</p>`;
+    const seg = Math.max(0, Math.floor((performance.now() - a.inicio) / 1000));
+    cuerpo = `<div class="leyendo-caja">
+      <p class="leyendo" aria-live="polite"><span class="giro" aria-hidden="true"></span> ${esc(t.leyendo)} <strong id="tiempo">${esc(t.tiempo(seg))}</strong></p>
+      <p class="chico">${esc(t.leyendoNota)}</p>
+      ${a.modo === "local_o_nube" ? `<div class="acciones"><button class="secundario" data-accion="usar_nube">${esc(t.usarNube)}</button><span class="chico">${esc(t.usarNubeNota)}</span></div>` : ""}
+    </div>`;
   } else if (a.fase === "error") {
     cuerpo = `<p class="aviso" role="alert">${esc(a.error ?? t.errGenerico)}${a.detalleTecnico ? ` <small>${esc(t.detalleTecnico)}: ${esc(a.detalleTecnico)}</small>` : ""}</p>
       <div class="acciones"><button class="secundario" data-accion="descartar">${esc(t.otro)}</button></div>`;

@@ -161,3 +161,5 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; }
 .lab-tabla .acierto { background: var(--green-soft); }
 .lab-tabla .fallo, .fallo { background: var(--alert-soft); color: var(--alert); }
 @media (max-width: 720px) { .lab-tabla { display: block; overflow-x: auto; } }
+.leyendo-caja { display: grid; gap: 6px; }
+.leyendo strong { font-variant-numeric: tabular-nums; }

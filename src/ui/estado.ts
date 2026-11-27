@@ -9,6 +9,10 @@ export interface Analisis {
   nombreArchivo: string;
   vistaPrevia: string;
   fase: "leyendo" | "listo" | "error";
+  /** Mode this reading started in: the "use the cloud" button only exists for "on-device if possible". */
+  modo: ModoIA;
+  /** performance.now() when the reading started (for the elapsed-time counter). */
+  inicio: number;
   resultado?: ResultadoLectura;
   evaluacion?: Evaluacion;
   error?: string;

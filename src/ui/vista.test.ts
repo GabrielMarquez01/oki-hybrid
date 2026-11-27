@@ -19,6 +19,8 @@ function estadoCon(idioma: "es" | "en", l: LecturaComprobante | null, extra: Par
         nombreArchivo: "spei-1.png",
         vistaPrevia: "blob:x",
         fase: "listo",
+        modo: "local_o_nube",
+        inicio: 0,
         resultado: { lectura: l, camino: "local", ms: 1200, textoCrudo: "{}" },
         evaluacion: evaluarComprobante(l, cobro, politicaDemo, []),
         aprobado: false,
@@ -54,6 +56,19 @@ describe("vistaApp", () => {
     expect(html).toContain("Draft written in the cloud");
     expect(html).toContain('<blockquote class="mensaje" lang="es">Hola, gracias.</blockquote>'); // client message stays Spanish
     expect(html).toContain("The client message is drafted in Spanish.");
+  });
+  it("while reading shows the elapsed counter and, only in the default mode, the button to use the cloud", () => {
+    const leyendo = (modo: "local_o_nube" | "solo_local" | "solo_nube", idioma: "es" | "en" = "es"): Estado => {
+      const e = estadoCon(idioma, null);
+      return { ...e, analisis: { cobroId: "DEMO-001", nombreArchivo: "x.png", vistaPrevia: "blob:x", fase: "leyendo", modo, inicio: performance.now() - 42_000, aprobado: false } };
+    };
+    const html = vistaApp(leyendo("local_o_nube"));
+    expect(html).toContain('id="tiempo">42 s<');
+    expect(html).toContain('data-accion="usar_nube"');
+    expect(html).toContain("Usar la nube");
+    expect(vistaApp(leyendo("solo_local"))).not.toContain("usar_nube");
+    expect(vistaApp(leyendo("solo_nube"))).not.toContain("usar_nube");
+    expect(vistaApp(leyendo("local_o_nube", "en"))).toContain("Use the cloud");
   });
   it("shows a missing-config warning and disables upload and samples", () => {
     const html = vistaApp(estadoCon("es", null, { errorConfig: ["VITE_FIREBASE_API_KEY"] }));

@@ -22,11 +22,35 @@ export function quitarValla(texto: string): string {
   return dentro !== undefined && !dentro.includes("```") ? dentro.trim() : limpio;
 }
 
-function fechaReal(texto: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
-  const [a, m, d] = texto.split("-").map(Number) as [number, number, number];
+function fechaReal(a: number, m: number, d: number): boolean {
   const fecha = new Date(Date.UTC(a, m - 1, d));
   return fecha.getUTCFullYear() === a && fecha.getUTCMonth() === m - 1 && fecha.getUTCDate() === d;
+}
+
+const dos = (n: number): string => String(n).padStart(2, "0");
+
+/**
+ * Receipts print dates as they like and the on-device model copies them as printed (measured 2026-11-27: "27/11/2026").
+ * Accepted: YYYY-MM-DD, and DAY-first D/M/YYYY or D-M-YYYY (the Mexican convention). Anything else, or a date that does
+ * not exist, is "not read" (null): the rules then flag the reading as incomplete instead of guessing.
+ */
+export function fechaDeTexto(texto: string): string | null {
+  const t = texto.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t);
+  const [a, m, d] = iso ? [Number(iso[1]), Number(iso[2]), Number(iso[3])] : dmy ? [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])] : [0, 0, 0];
+  return a > 0 && fechaReal(a, m, d) ? `${a}-${dos(m)}-${dos(d)}` : null;
+}
+
+/**
+ * Amount as printed, e.g. "$1,250.00 MXN" or "1250.5". Thousands separators are commas and the decimal mark is a point
+ * (Mexican format). A comma used as decimal mark ("1,25") or any other shape is "not read" (null), never guessed.
+ */
+export function montoDeTexto(texto: string): number | null {
+  const limpio = texto.replace(/\s+/g, "").replace(/\$/g, "").replace(/(M\.?N\.?|MXN|pesos?)/gi, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(limpio)) return Number(limpio.replace(/,/g, "")) || null;
+  if (/^\d+(\.\d{1,2})?$/.test(limpio)) return Number(limpio) || null;
+  return null;
 }
 
 const textoONulo = (valor: string): string | null => {
@@ -36,9 +60,10 @@ const textoONulo = (valor: string): string | null => {
 
 /**
  * Expected shape (same keys as the response schema sent to the model):
- * { monto: number >= 0, fecha: string, banco: string, clave_rastreo: string, confianza: number in 0..1 }
- * The model is told to use 0 / "" for what it cannot read; those become `null` here. A date that is not a real
- * YYYY-MM-DD date also becomes `null` (the rules then flag the reading as incomplete) instead of being guessed.
+ * { monto: string as printed (a plain number is accepted too), fecha: string, banco: string, clave_rastreo: string,
+ *   confianza: number in 0..1 }
+ * What the model could not read comes back empty (or 0) and becomes `null`. Amount and date text are normalised by
+ * `montoDeTexto` / `fechaDeTexto`; unparseable text becomes `null`, never a guess.
  */
 export function interpretarRespuesta(texto: string): LecturaComprobante {
   let crudo: unknown;
@@ -51,14 +76,21 @@ export function interpretarRespuesta(texto: string): LecturaComprobante {
   const o = crudo as Record<string, unknown>;
   const { monto, fecha, banco, clave_rastreo: clave, confianza } = o;
 
-  if (typeof monto !== "number" || !Number.isFinite(monto) || monto < 0) throw new ErrorLector("respuesta_invalida");
+  let montoLeido: number | null;
+  if (typeof monto === "number") {
+    if (!Number.isFinite(monto) || monto < 0) throw new ErrorLector("respuesta_invalida");
+    montoLeido = monto === 0 ? null : monto;
+  } else if (typeof monto === "string") {
+    montoLeido = montoDeTexto(monto);
+  } else {
+    throw new ErrorLector("respuesta_invalida");
+  }
   if (typeof fecha !== "string" || typeof banco !== "string" || typeof clave !== "string") throw new ErrorLector("respuesta_invalida");
   if (typeof confianza !== "number" || !Number.isFinite(confianza) || confianza < 0 || confianza > 1) throw new ErrorLector("respuesta_invalida");
 
-  const fechaLimpia = textoONulo(fecha);
   return {
-    monto: monto === 0 ? null : monto,
-    fecha: fechaLimpia !== null && fechaReal(fechaLimpia) ? fechaLimpia : null,
+    monto: montoLeido,
+    fecha: fechaDeTexto(fecha),
     banco: textoONulo(banco),
     claveRastreo: textoONulo(clave),
     confianza,

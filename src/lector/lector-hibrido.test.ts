@@ -12,7 +12,6 @@ import {
   crearLector,
   crearModeloLector,
   ESQUEMA_LECTURA,
-  ESQUEMA_LECTURA_JSON,
   INSTRUCCION_LECTURA,
   MODELO_NUBE_PREDETERMINADO,
   MODO_SDK,
@@ -42,7 +41,7 @@ describe("crearModeloLector: how Firebase AI Logic is called", () => {
     expect(getGenerativeModel).toHaveBeenLastCalledWith(ai, {
       mode: "prefer_on_device",
       inCloudParams: { model: MODELO_NUBE_PREDETERMINADO, generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA_LECTURA } },
-      onDeviceParams: { promptOptions: { responseConstraint: ESQUEMA_LECTURA_JSON } },
+      onDeviceParams: { promptOptions: { responseConstraint: ESQUEMA_LECTURA } },
     });
   });
   it("maps the private switch to ONLY_ON_DEVICE and the comparison mode to ONLY_IN_CLOUD", () => {
@@ -57,10 +56,11 @@ describe("crearModeloLector: how Firebase AI Logic is called", () => {
     expect(vi.mocked(getGenerativeModel).mock.lastCall?.[1]).toMatchObject({ inCloudParams: { model: "otro-modelo" } });
   });
   it("the schema asks for exactly the five fields, all required", () => {
-    expect(ESQUEMA_LECTURA_JSON).toMatchObject({
+    expect(JSON.parse(JSON.stringify(ESQUEMA_LECTURA))).toMatchObject({
       type: "object",
       required: ["monto", "fecha", "banco", "clave_rastreo", "confianza"],
-      properties: { monto: { type: "number" }, fecha: { type: "string" }, banco: { type: "string" }, clave_rastreo: { type: "string" }, confianza: { type: "number", minimum: 0, maximum: 1 } },
+      // amount and date are asked "as printed" (strings, the shape measured on the real device); only confidence is a number
+      properties: { monto: { type: "string" }, fecha: { type: "string" }, banco: { type: "string" }, clave_rastreo: { type: "string" }, confianza: { type: "number" } },
     });
   });
 });

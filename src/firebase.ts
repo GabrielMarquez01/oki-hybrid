@@ -46,7 +46,12 @@ export function iniciarFirebase(env: EntornoFirebase, desarrollo: boolean): Resu
     appCheck = "recaptcha";
   }
   if (appCheck !== "sin_configurar") {
-    const proveedor = texto(env["VITE_APPCHECK_PROVIDER"]) === "v3" ? new ReCaptchaV3Provider(claveSitio || "sin-clave") : new ReCaptchaEnterpriseProvider(claveSitio || "sin-clave");
+    // Debug mode uses the v3 provider with a placeholder key: the combination measured working on Chrome 158 (the debug
+    // token bypasses attestation). Hosted builds use the provider named in VITE_APPCHECK_PROVIDER (default: enterprise).
+    const proveedor =
+      appCheck === "depuracion" || texto(env["VITE_APPCHECK_PROVIDER"]) === "v3"
+        ? new ReCaptchaV3Provider(claveSitio || "debug-sin-sitekey")
+        : new ReCaptchaEnterpriseProvider(claveSitio);
     initializeAppCheck(app, { provider: proveedor, isTokenAutoRefreshEnabled: true });
   }
   return { ai: getAI(app, { backend: new GoogleAIBackend() }), appCheck };

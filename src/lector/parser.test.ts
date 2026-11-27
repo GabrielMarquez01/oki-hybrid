@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytesABase64, ErrorLector, interpretarRespuesta, MAX_BYTES_IMAGEN, quitarValla, tipoDeImagen } from "./parser";
+import { bytesABase64, ErrorLector, fechaDeTexto, interpretarRespuesta, MAX_BYTES_IMAGEN, montoDeTexto, quitarValla, tipoDeImagen } from "./parser";
 
 const buena = { monto: 1307.47, fecha: "2026-11-16", banco: "Banco Ejemplo", clave_rastreo: "DEMO2026111600000", confianza: 0.93 };
 const rechaza = (texto: string) => expect(() => interpretarRespuesta(texto)).toThrowError(expect.objectContaining({ codigo: "respuesta_invalida" }));
@@ -21,10 +21,15 @@ describe("interpretarRespuesta (simulated model answers)", () => {
     const r = interpretarRespuesta(JSON.stringify({ monto: 0, fecha: "", banco: "  ", clave_rastreo: "", confianza: 0.2 }));
     expect(r).toEqual({ monto: null, fecha: null, banco: null, claveRastreo: null, confianza: 0.2 });
   });
-  it("turns a date that is not a real YYYY-MM-DD date into null", () => {
-    for (const fecha of ["16/11/2026", "2026-13-45", "2026-02-30", "mañana", "2026-11-16T10:00:00Z"]) {
-      expect(interpretarRespuesta(JSON.stringify({ ...buena, fecha })).fecha).toBeNull();
+  it("turns a date that does not exist or is in an unsupported shape into null", () => {
+    for (const fecha of ["2026-13-45", "2026-02-30", "mañana", "2026-11-16T10:00:00Z", "11/27/2026", "16/11/26", "16 nov 2026", "31/02/2026"]) {
+      expect(interpretarRespuesta(JSON.stringify({ ...buena, fecha })).fecha, fecha).toBeNull();
     }
+  });
+  it("normalises the amount and date exactly as the on-device model returned them in the real run", () => {
+    const r = interpretarRespuesta(JSON.stringify({ monto: "$1,250.00 MXN", fecha: "27/11/2026", banco: "Banco Ejemplo", clave_rastreo: "DEMO2026112700123", confianza: 0.9 }));
+    expect(r.monto).toBe(1250);
+    expect(r.fecha).toBe("2026-11-27");
   });
   it("trims text fields", () => {
     const r = interpretarRespuesta(JSON.stringify({ ...buena, banco: "  Banco Ejemplo ", clave_rastreo: " X1 " }));
@@ -39,9 +44,9 @@ describe("interpretarRespuesta (simulated model answers)", () => {
     rechaza("[]");
     rechaza("null");
     rechaza('"texto"');
-    rechaza(JSON.stringify({ ...buena, monto: "1307.47" }));
     rechaza(JSON.stringify({ ...buena, monto: -5 }));
     rechaza(JSON.stringify({ ...buena, monto: null }));
+    rechaza(JSON.stringify({ ...buena, monto: true }));
     rechaza(JSON.stringify({ ...buena, fecha: 20261116 }));
     rechaza(JSON.stringify({ ...buena, banco: null }));
     rechaza(JSON.stringify({ ...buena, clave_rastreo: 123 }));
@@ -113,5 +118,35 @@ describe("clasificarFallo", () => {
     expect(clasificarFallo("[429] Resource has been exhausted (quota)")).toBe("cuota");
     expect(clasificarFallo("Failed to fetch")).toBe("red");
     expect(clasificarFallo("algo raro")).toBe("otro");
+  });
+});
+
+describe("montoDeTexto (amount as printed)", () => {
+  it("reads Mexican-format amounts", () => {
+    expect(montoDeTexto("$1,250.00 MXN")).toBe(1250);
+    expect(montoDeTexto("$ 1 307.47")).toBe(1307.47);
+    expect(montoDeTexto("1307.47")).toBe(1307.47);
+    expect(montoDeTexto("1,307,450.5 MN")).toBe(1307450.5);
+    expect(montoDeTexto("450 pesos")).toBe(450);
+    expect(montoDeTexto("$0.99")).toBe(0.99);
+  });
+  it("does not guess: a comma as decimal mark, thousands in odd places, text, zero and empty are not read", () => {
+    for (const t of ["1,25", "1.250,00", "12,34,567", "mil pesos", "N/A", "", "0", "0.00", "-5", "1250.123", "$$"]) {
+      expect(montoDeTexto(t), t).toBeNull();
+    }
+  });
+});
+
+describe("fechaDeTexto (date as printed)", () => {
+  it("reads ISO and day-first dates", () => {
+    expect(fechaDeTexto("2026-11-27")).toBe("2026-11-27");
+    expect(fechaDeTexto("27/11/2026")).toBe("2026-11-27");
+    expect(fechaDeTexto("5-1-2026")).toBe("2026-01-05"); // day first, the Mexican convention
+    expect(fechaDeTexto(" 05/11/2026 ")).toBe("2026-11-05");
+  });
+  it("rejects what does not exist or is ambiguous in shape", () => {
+    for (const t of ["", "11/27/2026", "2026/11/27", "27.11.2026", "27/11/26", "00/00/0000", "2026-00-10"]) {
+      expect(fechaDeTexto(t), t).toBeNull();
+    }
   });
 });
