@@ -83,3 +83,20 @@ export function bytesABase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binario);
 }
+
+/** Plain-Spanish explanation of a provider failure; the technical text is still shown next to it by the UI. */
+export function explicarFallo(mensaje: string): string {
+  if (/ONLY_ON_DEVICE|on-device model is not available/i.test(mensaje)) {
+    return "El modo privado necesita la IA local y este navegador no la tiene lista. Pulsa «Preparar IA local» o cambia de modo.";
+  }
+  if (/app ?check|permission[_ ]denied|\b403\b|unauthenticated|\b401\b/i.test(mensaje)) {
+    return "El servicio de IA rechazó la solicitud (revisa App Check y la configuración de Firebase).";
+  }
+  if (/\b429\b|quota|resource[_ ]exhausted|rate limit/i.test(mensaje)) {
+    return "El servicio de IA no tiene cuota disponible por ahora. Intenta más tarde.";
+  }
+  if (/failed to fetch|network|internet_disconnected/i.test(mensaje)) {
+    return "No se pudo conectar con el servicio de IA.";
+  }
+  return "No se pudo completar la lectura.";
+}

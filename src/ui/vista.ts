@@ -106,11 +106,11 @@ function vistaLectura(l: LecturaComprobante, camino: string, ms: number): string
   </div>`;
 }
 
-function vistaReglas(ev: Evaluacion): string {
+function vistaReglas(ev: Evaluacion, aprobado: boolean): string {
   const icono = { ok: "✓", falla: "✕", sin_datos: "?" } as const;
   const veredicto =
     ev.estado === "por_confirmar"
-      ? `<p class="veredicto ok" role="status">Las reglas no encontraron problemas. Falta tu aprobación.</p>`
+      ? `<p class="veredicto ok" role="status">Las reglas no encontraron problemas.${aprobado ? "" : " Falta tu aprobación."}</p>`
       : `<p class="veredicto alerta" role="status">Sospechoso: ${esc(ev.motivo ? MOTIVOS[ev.motivo] : "revisa el comprobante.")} No se puede aprobar.</p>`;
   return `<div class="bloque">
     <h3>Lo que deciden las reglas</h3>
@@ -146,7 +146,7 @@ function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro): string {
   } else if (a.resultado && a.evaluacion) {
     const puede = a.evaluacion.estado === "por_confirmar" && !a.aprobado;
     cuerpo = `${vistaLectura(a.resultado.lectura, CAMINOS[a.resultado.camino], a.resultado.ms)}
-      ${vistaReglas(a.evaluacion)}
+      ${vistaReglas(a.evaluacion, a.aprobado)}
       ${a.aprobado ? `<p class="veredicto ok" role="status">Aprobaste este pago. ${esc(cobro.cliente)} queda al corriente.</p>` : ""}
       ${puede ? `<div class="acciones"><button class="primario" data-accion="aprobar">Tú apruebas</button><button class="secundario" data-accion="descartar">Descartar</button></div>` : ""}
       ${!puede && !a.aprobado ? `<div class="acciones"><button class="secundario" data-accion="descartar">Probar con otro comprobante</button></div>` : ""}

@@ -10,7 +10,7 @@ import {
   type ModeloIA,
   type ModoIA,
 } from "./lector/lector-hibrido";
-import { ErrorLector } from "./lector/parser";
+import { ErrorLector, explicarFallo } from "./lector/parser";
 import { cobrosDemo } from "./reglas/libro";
 import { aprobarPago, evaluarComprobante } from "./reglas/motor";
 import { politicaDemo } from "./reglas/politica";
@@ -109,7 +109,7 @@ function limpiarVistaPrevia(): void {
 
 async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string): Promise<void> {
   const cobro = cobroSeleccionado();
-  if (!cobro || cobro.estado === "pagado" || !motor || estado.analisis?.fase === "leyendo") return;
+  if (!cobro || cobro.estado === "pagado" || estado.analisis?.fase === "leyendo") return;
   limpiarVistaPrevia();
   const mi = ++ticket;
   estado.mensaje = null;
@@ -117,10 +117,12 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
     cobroId: cobro.id,
     nombreArchivo: nombre,
     vistaPrevia: URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipoMime })),
-    fase: "leyendo",
+    fase: motor ? "leyendo" : "error",
+    ...(motor ? {} : { error: estado.errorConfig ?? "La app todavía se está iniciando. Intenta de nuevo." }),
     aprobado: false,
   };
   render();
+  if (!motor) return;
   try {
     const resultado = await motor.lector(estado.modo).leer(bytes);
     if (mi !== ticket || !estado.analisis) return;
@@ -133,7 +135,9 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
         ? "Solo se aceptan fotos JPEG o PNG de hasta 8 MB."
         : error instanceof ErrorLector && error.codigo === "respuesta_invalida"
           ? "La IA no devolvió una lectura válida. Intenta de nuevo con otra foto."
-          : `No se pudo leer el comprobante. ${error instanceof Error ? error.message : ""}`.trim();
+          : error instanceof ErrorLector && error.codigo === "proveedor_fallo"
+            ? `${explicarFallo(error.message)} Detalle técnico: ${error.message}`
+            : "No se pudo leer el comprobante.";
     estado.analisis = { ...estado.analisis, fase: "error", error: texto };
   }
   render();

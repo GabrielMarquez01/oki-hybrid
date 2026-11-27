@@ -2,7 +2,7 @@
 // bundled sample receipts so the UI flow can be checked without a Firebase project. It is behind `import.meta.env.DEV`
 // in main.ts, so it is not part of the production build (scripts/verificar-dist.mjs checks that).
 import type { LectorHibrido, ModeloIA, ModoIA, Camino } from "../lector/lector-hibrido";
-import { interpretarRespuesta } from "../lector/parser";
+import { interpretarRespuesta, tipoDeImagen } from "../lector/parser";
 import { plantillaMensaje } from "../ia/mensaje";
 import { cobrosDemo } from "../reglas/libro";
 
@@ -28,6 +28,7 @@ export function lectorSimulado(modo: ModoIA, camino: Camino): LectorHibrido {
       }
     },
     async leer(bytes) {
+      tipoDeImagen(bytes); // same input check as the real reader
       const inicio = performance.now();
       await new Promise((r) => setTimeout(r, 700));
       const respuesta = RESPUESTAS[await huella(bytes)] ?? { monto: 0, fecha: "", banco: "", clave_rastreo: "", confianza: 0.2 };

@@ -103,3 +103,15 @@ describe("bytesABase64", () => {
     expect(new Uint8Array(Buffer.from(bytesABase64(bytes), "base64"))).toEqual(bytes);
   });
 });
+
+import { explicarFallo } from "./parser";
+describe("explicarFallo", () => {
+  it("explains the common provider failures in plain Spanish", () => {
+    expect(explicarFallo("Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.")).toContain("modo privado");
+    expect(explicarFallo("AI: Firebase App Check token is invalid. (AI/fetch-error)")).toContain("App Check");
+    expect(explicarFallo("[403] The caller does not have permission")).toContain("rechazó");
+    expect(explicarFallo("[429] Resource has been exhausted (quota)")).toContain("cuota");
+    expect(explicarFallo("Failed to fetch")).toContain("conectar");
+    expect(explicarFallo("algo raro")).toBe("No se pudo completar la lectura.");
+  });
+});

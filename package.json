@@ -10,7 +10,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verificar:dist": "node scripts/verificar-dist.mjs",
+    "verificar:mutantes": "node scripts/mutantes.mjs"
   },
   "dependencies": {
     "firebase": "13.4.0"
