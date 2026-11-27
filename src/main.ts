@@ -1,15 +1,7 @@
 import "./styles.css";
-import { iniciarFirebase } from "./firebase";
-import { crearModeloMensaje, redactarMensaje, type TipoMensaje } from "./ia/mensaje";
-import {
-  crearLector,
-  crearModeloLector,
-  MODELO_NUBE_PREDETERMINADO,
-  type Camino,
-  type LectorHibrido,
-  type ModeloIA,
-  type ModoIA,
-} from "./lector/lector-hibrido";
+import { redactarMensaje, type TipoMensaje } from "./ia/mensaje";
+import type { Camino, ModoIA } from "./lector/lector-hibrido";
+import { crearProveedorFirebase, type Proveedor } from "./proveedor";
 import { clasificarFallo, ErrorLector } from "./lector/parser";
 import { cobrosDemo } from "./reglas/libro";
 import { aprobarPago, evaluarComprobante } from "./reglas/motor";
@@ -17,11 +9,6 @@ import { politicaDemo } from "./reglas/politica";
 import type { Estado } from "./ui/estado";
 import { detectarIdioma, TEXTOS, type Idioma } from "./ui/textos";
 import { vistaApp } from "./ui/vista";
-
-interface Motor {
-  lector(modo: ModoIA): LectorHibrido;
-  modeloMensaje(modo: ModoIA): ModeloIA;
-}
 
 const raiz = document.getElementById("app");
 if (!raiz) throw new Error("Falta el elemento #app");
@@ -58,51 +45,25 @@ function estadoInicial(previo?: Pick<Estado, "modo" | "errorConfig" | "appCheck"
 }
 
 let estado = estadoInicial();
-let motor: Motor | null = null;
+let proveedor: Proveedor | null = null;
 let ticket = 0;
 
-async function construirMotor(): Promise<void> {
+async function construirProveedor(): Promise<void> {
   const parametros = new URLSearchParams(location.search);
   if (import.meta.env.DEV && parametros.has("simulado")) {
     const { lectorSimulado, mensajeSimulado } = await import("./ui/simulado");
     const camino: Camino = parametros.get("simulado") === "nube" ? "nube" : parametros.get("simulado") === "local" ? "local" : "no_reportado";
-    motor = { lector: (modo) => lectorSimulado(modo, camino), modeloMensaje: () => mensajeSimulado() };
+    proveedor = { lector: (modo) => lectorSimulado(modo, camino), modeloMensaje: () => mensajeSimulado() };
     estado.appCheck = "simulado";
     return;
   }
-  const env = {
-    VITE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY,
-    VITE_FIREBASE_AUTH_DOMAIN: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    VITE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    VITE_FIREBASE_STORAGE_BUCKET: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
-    VITE_RECAPTCHA_SITE_KEY: import.meta.env.VITE_RECAPTCHA_SITE_KEY,
-    VITE_APPCHECK_PROVIDER: import.meta.env.VITE_APPCHECK_PROVIDER,
-    // The debug token is read only in development: in a production build this branch is removed.
-    VITE_APPCHECK_DEBUG_TOKEN: import.meta.env.DEV ? import.meta.env.VITE_APPCHECK_DEBUG_TOKEN : undefined,
-  };
-  const resultado = iniciarFirebase(env, import.meta.env.DEV);
+  const resultado = crearProveedorFirebase();
   if ("faltan" in resultado) {
     estado.errorConfig = resultado.faltan;
     return;
   }
   estado.appCheck = resultado.appCheck;
-  const modeloNube = (import.meta.env.VITE_CLOUD_MODEL ?? "").trim() || MODELO_NUBE_PREDETERMINADO;
-  const lectores = new Map<ModoIA, LectorHibrido>();
-  const mensajes = new Map<ModoIA, ModeloIA>();
-  motor = {
-    lector(modo) {
-      let l = lectores.get(modo);
-      if (!l) lectores.set(modo, (l = crearLector(crearModeloLector(resultado.ai, modo, modeloNube), modo)));
-      return l;
-    },
-    modeloMensaje(modo) {
-      let m = mensajes.get(modo);
-      if (!m) mensajes.set(modo, (m = crearModeloMensaje(resultado.ai, modo, modeloNube)));
-      return m;
-    },
-  };
+  proveedor = resultado.proveedor;
 }
 
 function render(): void {
@@ -136,15 +97,15 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
     cobroId: cobro.id,
     nombreArchivo: nombre,
     vistaPrevia: URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipoMime })),
-    fase: motor ? "leyendo" : "error",
-    ...(motor ? {} : { error: estado.errorConfig ? TEXTOS[estado.idioma].faltaConfig(estado.errorConfig) : TEXTOS[estado.idioma].iniciando }),
+    fase: proveedor ? "leyendo" : "error",
+    ...(proveedor ? {} : { error: estado.errorConfig ? TEXTOS[estado.idioma].faltaConfig(estado.errorConfig) : TEXTOS[estado.idioma].iniciando }),
     aprobado: false,
   };
   render();
   mostrarTrabajo();
-  if (!motor) return;
+  if (!proveedor) return;
   try {
-    const resultado = await motor.lector(estado.modo).leer(bytes);
+    const resultado = await proveedor.lector(estado.modo).leer(bytes);
     if (mi !== ticket || !estado.analisis) return;
     const actual = estado.cobros.find((c) => c.id === cobro.id) ?? cobro;
     estado.analisis = { ...estado.analisis, fase: "listo", resultado, evaluacion: evaluarComprobante(resultado.lectura, actual, politicaDemo, estado.clavesUsadas) };
@@ -166,11 +127,11 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
 
 async function redactar(tipo: TipoMensaje, cobroId: string): Promise<void> {
   const cobro = estado.cobros.find((c) => c.id === cobroId);
-  if (!cobro || !motor) return;
+  if (!cobro || !proveedor) return;
   estado.copiado = false;
   estado.mensaje = { cobroId, tipo, fase: "redactando" };
   render();
-  const borrador = await redactarMensaje(motor.modeloMensaje(estado.modo), tipo, cobro);
+  const borrador = await redactarMensaje(proveedor.modeloMensaje(estado.modo), tipo, cobro);
   if (estado.mensaje?.cobroId !== cobroId || estado.mensaje.tipo !== tipo) return;
   estado.mensaje = { cobroId, tipo, fase: "listo", borrador };
   render();
@@ -196,11 +157,11 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
       return;
     }
     case "preparar": {
-      if (!motor || estado.iaLocal.fase === "preparando") return;
+      if (!proveedor || estado.iaLocal.fase === "preparando") return;
       estado.iaLocal = { fase: "preparando", progreso: null };
       render();
       try {
-        await motor.lector(estado.modo).preparar((fraccion) => {
+        await proveedor.lector(estado.modo).preparar((fraccion) => {
           estado.iaLocal = { fase: "preparando", progreso: fraccion };
           const nodo = document.getElementById("ia-estado");
           if (nodo) nodo.textContent = `Preparando… ${Math.round(fraccion * 100)} %`;
@@ -308,4 +269,4 @@ contenedor.addEventListener("drop", (e) => {
   if (archivo) void archivo.arrayBuffer().then((b) => leerArchivo(new Uint8Array(b), archivo.name, archivo.type));
 });
 
-void construirMotor().then(render);
+void construirProveedor().then(render);

@@ -16,10 +16,12 @@ charges list  ->  receipt photo (JPEG/PNG)  ->  hybrid AI reads it  ->  determin
 | `getAI(app, { backend: new GoogleAIBackend() })` | `src/firebase.ts:52` | Gemini Developer API backend (free tier) |
 | `getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE, ... })` | `src/lector/lector-hibrido.ts:56-67` | Receipt reader. Modes: `PREFER_ON_DEVICE` (default), `ONLY_ON_DEVICE` (the **private mode** switch), `ONLY_IN_CLOUD` (to compare) |
 | Structured JSON output on both paths | `src/lector/lector-hibrido.ts:32-67` | Cloud: `responseMimeType` + `responseSchema`. On-device: the same schema as `promptOptions.responseConstraint` |
-| `response.inferenceSource` | `src/lector/lector-hibrido.ts:105` | The UI shows which path actually ran: "Read on this device" / "Read in the cloud" |
-| `model.initializeDeviceModel(onProgress)` | `src/lector/lector-hibrido.ts:93` | Called from a button click (Chrome user-activation requirement), with download progress |
+| `response.inferenceSource` | `src/lector/lector-hibrido.ts:107` | The UI shows which path actually ran: "Read on this device" / "Read in the cloud" |
+| `model.initializeDeviceModel(onProgress)` | `src/lector/lector-hibrido.ts:111` | Called from a button click (Chrome user-activation requirement), with download progress |
 | Message drafting | `src/ia/mensaje.ts:17-29` | Text only, no receipt data in the prompt. `PREFER_IN_CLOUD` by default, `ONLY_ON_DEVICE` in private mode |
 | App Check | `src/firebase.ts:35-51` | reCAPTCHA for hosted builds; debug provider only in `npm run dev`, token never read in production builds |
+
+In the default mode, if the on-device model **throws** (the SDK does not fall back to the cloud in that case), the app retries once on the cloud model and says so on screen (`src/lector/lector-hibrido.ts:93-141`). It never retries failures that come from Firebase AI Logic itself, and never leaves private mode.
 
 The reader asks for exactly five fields: `monto, fecha, banco, clave_rastreo, confianza`. Anything the model cannot read must come back as `0` / empty and is treated as *not read*, never guessed. Whatever the model returns is validated (`src/lector/parser.ts`) and HTML-escaped before display; a response outside the schema is rejected.
 
@@ -64,11 +66,13 @@ In `npm run dev` Firebase prints an App Check **debug token** in the browser con
 ## Tests
 
 ```bash
-npm test                      # 89 tests (Vitest)
+npm test                      # 104 tests (Vitest)
 npm run build                 # tsc --noEmit + vite build
 npm run verificar:dist        # checks the production bundle (after build)
 node scripts/mutantes.mjs     # 14 mutants of the rules; each must be caught by the tests
 ```
+
+`/laboratorio.html` (the lab page; `npm run dev`, or the same path on the hosted build) runs 18 fictitious receipts (SPEI, convenience-store deposit and banking-app screenshot) through the reader in the mode you pick, compares **every field with what the image shows**, and exports the raw readings as JSON. Failures are rows too; nothing is filtered.
 
 The suite covers the rules (every rule, its boundaries and its order), the response parser with simulated model answers (valid, fenced, malformed, out of range), the hybrid reader against a fake model, the exact arguments sent to `getGenerativeModel` for each mode, the real SDK being constructed without network, HTML escaping of model output, both UI languages, and a scan of the app's own wording for claims it cannot back.
 

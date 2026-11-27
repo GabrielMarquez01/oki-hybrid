@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AI } from "firebase/ai";
+import { AIError, AIErrorCode, type AI } from "firebase/ai";
 
 vi.mock("firebase/ai", async (importOriginal) => {
   const real = await importOriginal<typeof import("firebase/ai")>();
@@ -111,5 +111,48 @@ describe("lector.leer (simulated model)", () => {
     await crearLector(modelo, "local_o_nube").preparar((p) => avance.push(p));
     expect(initializeDeviceModel).toHaveBeenCalledTimes(1);
     expect(avance).toEqual([0.5, 1]);
+  });
+});
+
+describe("lector.leer: cloud backup when the on-device model throws", () => {
+  const instruccionYImagen = (llamadas: unknown[][]) => llamadas[0]?.[0];
+
+  it("retries once on the cloud model after an on-device error (not from Firebase), and says so", async () => {
+    const local = modeloFalso(new DOMException("The model failed to run", "NotSupportedError"));
+    const nube = modeloFalso(respuestaBuena, "in_cloud");
+    const r = await crearLector(local.modelo, "local_o_nube", () => 0, nube.modelo).leer(png);
+    expect(local.generateContent).toHaveBeenCalledTimes(1);
+    expect(nube.generateContent).toHaveBeenCalledTimes(1);
+    expect(instruccionYImagen(nube.generateContent.mock.calls)).toEqual(instruccionYImagen(local.generateContent.mock.calls));
+    expect(r.camino).toBe("nube");
+    expect(r.respaldoNube).toContain("The model failed to run");
+    expect(r.lectura.monto).toBe(1307.47);
+  });
+  it("never retries an AIError (cloud, App Check, network): nothing is sent twice", async () => {
+    const local = modeloFalso(new AIError(AIErrorCode.FETCH_ERROR, "Failed to fetch"));
+    const nube = modeloFalso(respuestaBuena, "in_cloud");
+    await expect(crearLector(local.modelo, "local_o_nube", () => 0, nube.modelo).leer(png)).rejects.toMatchObject({ codigo: "proveedor_fallo" });
+    expect(nube.generateContent).not.toHaveBeenCalled();
+  });
+  it("never falls back to the cloud in private mode, even with a backup model available", async () => {
+    const local = modeloFalso(new DOMException("boom", "NotSupportedError"));
+    const nube = modeloFalso(respuestaBuena, "in_cloud");
+    await expect(crearLector(local.modelo, "solo_local", () => 0, nube.modelo).leer(png)).rejects.toMatchObject({ codigo: "proveedor_fallo" });
+    expect(nube.generateContent).not.toHaveBeenCalled();
+  });
+  it("does not retry in cloud-only mode", async () => {
+    const nubePrimaria = modeloFalso(new Error("raro"));
+    const respaldo = modeloFalso(respuestaBuena);
+    await expect(crearLector(nubePrimaria.modelo, "solo_nube", () => 0, respaldo.modelo).leer(png)).rejects.toMatchObject({ codigo: "proveedor_fallo" });
+    expect(respaldo.generateContent).not.toHaveBeenCalled();
+  });
+  it("reports the failure when the backup also fails", async () => {
+    const local = modeloFalso(new DOMException("boom", "NotSupportedError"));
+    const nube = modeloFalso(new AIError(AIErrorCode.FETCH_ERROR, "Failed to fetch"));
+    await expect(crearLector(local.modelo, "local_o_nube", () => 0, nube.modelo).leer(png)).rejects.toMatchObject({ codigo: "proveedor_fallo", message: expect.stringContaining("Failed to fetch") });
+  });
+  it("without a backup model, an on-device error is reported as it is", async () => {
+    const local = modeloFalso(new DOMException("boom", "NotSupportedError"));
+    await expect(crearLector(local.modelo, "local_o_nube", () => 0).leer(png)).rejects.toMatchObject({ codigo: "proveedor_fallo", message: expect.stringContaining("boom") });
   });
 });

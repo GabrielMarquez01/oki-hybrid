@@ -149,3 +149,15 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; }
 .idioma button { border: 0; background: none; padding: 6px 14px; font-weight: 700; color: var(--violet); }
 .idioma button.sel { background: var(--violet); color: #fff; }
 .veredicto + .bloque, .acciones + .bloque { margin-top: 18px; }
+
+/* Lab page */
+.lab { max-width: 1120px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 14px; }
+.lab h1 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 1.6rem; }
+.lab-controles { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.lab-controles select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--violet-line); }
+.lab-tabla { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--violet-line); border-radius: 12px; font-size: 0.9rem; }
+.lab-tabla th, .lab-tabla td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--violet-line); vertical-align: top; word-break: break-all; }
+.lab-tabla small { display: block; color: var(--muted); }
+.lab-tabla .acierto { background: var(--green-soft); }
+.lab-tabla .fallo, .fallo { background: var(--alert-soft); color: var(--alert); }
+@media (max-width: 720px) { .lab-tabla { display: block; overflow-x: auto; } }

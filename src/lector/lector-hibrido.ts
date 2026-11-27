@@ -2,6 +2,7 @@
 // (https://firebase.google.com/docs/ai-logic/hybrid/web/get-started, .../configuration-options,
 // .../generate-structured-output, read 2026-11-27) and checked against @firebase/ai 3.1.0 (firebase 13.4.0) types.
 import {
+  AIError,
   getGenerativeModel,
   InferenceMode,
   InferenceSource,
@@ -78,6 +79,8 @@ export interface ResultadoLectura {
   camino: Camino;
   ms: number;
   textoCrudo: string;
+  /** Set when the on-device attempt threw and the cloud model answered instead (the message of the on-device error). */
+  respaldoNube?: string;
 }
 
 export interface LectorHibrido {
@@ -87,26 +90,52 @@ export interface LectorHibrido {
   leer(bytes: Uint8Array): Promise<ResultadoLectura>;
 }
 
-export function crearLector(modelo: ModeloIA, modo: ModoIA, ahora: () => number = () => performance.now()): LectorHibrido {
+/**
+ * `respaldoNube` (a cloud-only model) is used ONLY in "on-device if possible" mode, and only when the first attempt
+ * failed with an error that did not come from Firebase AI Logic itself: those come from Chrome's on-device model
+ * (the SDK does not fall back to the cloud when an on-device call throws). A failure that is an `AIError`
+ * (cloud, App Check, network, private mode) is never retried, so nothing is sent twice.
+ */
+export function crearLector(
+  modelo: ModeloIA,
+  modo: ModoIA,
+  ahora: () => number = () => performance.now(),
+  respaldoNube?: ModeloIA,
+): LectorHibrido {
+  const generar = async (m: ModeloIA, partes: Parameters<ModeloIA["generateContent"]>[0]) => {
+    const resultado = await m.generateContent(partes);
+    return { texto: resultado.response.text(), fuente: resultado.response.inferenceSource };
+  };
   return {
     modo,
     preparar: (onProgreso) => modelo.initializeDeviceModel(onProgreso),
     async leer(bytes) {
       const mimeType = tipoDeImagen(bytes);
       const inicio = ahora();
-      let textoCrudo: string;
-      let fuente: string | undefined;
+      const partes = [INSTRUCCION_LECTURA, { type: "inlineData" as const, inlineData: { mimeType, data: bytesABase64(bytes) } }];
+      let respuesta: { texto: string; fuente: string | undefined };
+      let respaldo: string | undefined;
       try {
-        const resultado = await modelo.generateContent([
-          INSTRUCCION_LECTURA,
-          { type: "inlineData", inlineData: { mimeType, data: bytesABase64(bytes) } },
-        ]);
-        textoCrudo = resultado.response.text();
-        fuente = resultado.response.inferenceSource;
+        respuesta = await generar(modelo, partes);
       } catch (error: unknown) {
-        throw new ErrorLector("proveedor_fallo", error instanceof Error ? error.message : "Error desconocido del proveedor");
+        const deLaNube = error instanceof AIError;
+        if (modo !== "local_o_nube" || respaldoNube === undefined || deLaNube) {
+          throw new ErrorLector("proveedor_fallo", error instanceof Error ? error.message : "Error desconocido del proveedor");
+        }
+        respaldo = error instanceof Error ? error.message : "Error desconocido del modelo local";
+        try {
+          respuesta = await generar(respaldoNube, partes);
+        } catch (segundo: unknown) {
+          throw new ErrorLector("proveedor_fallo", segundo instanceof Error ? segundo.message : "Error desconocido del proveedor");
+        }
       }
-      return { lectura: interpretarRespuesta(textoCrudo), camino: caminoDe(fuente), ms: Math.round(ahora() - inicio), textoCrudo };
+      return {
+        lectura: interpretarRespuesta(respuesta.texto),
+        camino: caminoDe(respuesta.fuente),
+        ms: Math.round(ahora() - inicio),
+        textoCrudo: respuesta.texto,
+        ...(respaldo === undefined ? {} : { respaldoNube: respaldo }),
+      };
     },
   };
 }

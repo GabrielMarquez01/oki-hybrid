@@ -3,16 +3,8 @@ import { formatoMonto, type Cobro } from "../reglas/libro";
 import type { Evaluacion, LecturaComprobante } from "../reglas/motor";
 import type { ModoIA } from "../lector/lector-hibrido";
 import type { Analisis, Estado, EstadoMensaje } from "./estado";
+import { esc } from "./esc";
 import { TEXTOS, type Idioma, type Textos } from "./textos";
-
-export function esc(valor: unknown): string {
-  return String(valor)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 const base = (import.meta.env.BASE_URL ?? "/").replace(/\/?$/, "/");
 const SDK_MODO: Record<ModoIA, string> = { local_o_nube: "PREFER_ON_DEVICE", solo_local: "ONLY_ON_DEVICE", solo_nube: "ONLY_IN_CLOUD" };
@@ -85,7 +77,7 @@ function vistaModo(estado: Estado, t: Textos): string {
   </section>`;
 }
 
-function vistaLectura(l: LecturaComprobante, camino: string, ms: number, t: Textos): string {
+function vistaLectura(l: LecturaComprobante, camino: string, ms: number, respaldo: string | undefined, t: Textos): string {
   const fila = (nombre: string, valor: string | null) =>
     `<tr><th scope="row">${esc(nombre)}</th><td>${valor === null ? `<em class="no-leido">${esc(t.noSeLeyo)}</em>` : esc(valor)}</td></tr>`;
   return `<div class="bloque">
@@ -98,6 +90,7 @@ function vistaLectura(l: LecturaComprobante, camino: string, ms: number, t: Text
       ${fila(t.campos.confianza, l.confianza.toFixed(2))}
     </tbody></table>
     <p class="chico nota">${(ms / 1000).toFixed(1)} ${esc(t.segundos)} · ${esc(t.soloLee)}</p>
+    ${respaldo === undefined ? "" : `<p class="chico nota">${esc(t.respaldoNube)} <small>${esc(t.detalleTecnico)}: ${esc(respaldo)}</small></p>`}
   </div>`;
 }
 
@@ -140,7 +133,7 @@ function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro, t: Textos): st
       <div class="acciones"><button class="secundario" data-accion="descartar">${esc(t.otro)}</button></div>`;
   } else if (a.resultado && a.evaluacion) {
     const puede = a.evaluacion.estado === "por_confirmar" && !a.aprobado;
-    cuerpo = `${vistaLectura(a.resultado.lectura, t.caminos[a.resultado.camino], a.resultado.ms, t)}
+    cuerpo = `${vistaLectura(a.resultado.lectura, t.caminos[a.resultado.camino], a.resultado.ms, a.resultado.respaldoNube, t)}
       ${vistaReglas(a.evaluacion, a.aprobado, t)}
       ${a.aprobado ? `<p class="veredicto ok" role="status">${esc(t.aprobo(cobro.cliente))}</p>` : ""}
       ${puede ? `<div class="acciones"><button class="primario" data-accion="aprobar">${esc(t.tuApruebas)}</button><button class="secundario" data-accion="descartar">${esc(t.descartar)}</button></div>` : ""}

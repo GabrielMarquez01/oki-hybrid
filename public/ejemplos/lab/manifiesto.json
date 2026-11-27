@@ -1,0 +1,203 @@
+{
+ "nota": "Fictitious receipts (DEMO data) from OKI's test fixtures. 'esperado' is what each image shows.",
+ "imagenes": [
+  {
+   "id": "spei-1",
+   "caso": "buena",
+   "archivo": "spei-1.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111600000"
+   }
+  },
+  {
+   "id": "spei-2",
+   "caso": "buena",
+   "archivo": "spei-2.png",
+   "esperado": {
+    "monto": 1334.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111600001"
+   }
+  },
+  {
+   "id": "spei-3",
+   "caso": "buena",
+   "archivo": "spei-3.png",
+   "esperado": {
+    "monto": 1361.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111600002"
+   }
+  },
+  {
+   "id": "spei-4",
+   "caso": "buena",
+   "archivo": "spei-4.png",
+   "esperado": {
+    "monto": 1388.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111600003"
+   }
+  },
+  {
+   "id": "spei-5",
+   "caso": "clave_repetida",
+   "archivo": "spei-5.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111600000"
+   }
+  },
+  {
+   "id": "spei-6",
+   "caso": "monto_distinto",
+   "archivo": "spei-6.png",
+   "esperado": {
+    "monto": 1306.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111600005"
+   }
+  },
+  {
+   "id": "oxxo-1",
+   "caso": "buena",
+   "archivo": "oxxo-1.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111610000"
+   }
+  },
+  {
+   "id": "oxxo-2",
+   "caso": "buena",
+   "archivo": "oxxo-2.png",
+   "esperado": {
+    "monto": 1334.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111610001"
+   }
+  },
+  {
+   "id": "oxxo-3",
+   "caso": "buena",
+   "archivo": "oxxo-3.png",
+   "esperado": {
+    "monto": 1361.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111610002"
+   }
+  },
+  {
+   "id": "oxxo-4",
+   "caso": "buena",
+   "archivo": "oxxo-4.png",
+   "esperado": {
+    "monto": 1388.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111610003"
+   }
+  },
+  {
+   "id": "oxxo-5",
+   "caso": "clave_repetida",
+   "archivo": "oxxo-5.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111610000"
+   }
+  },
+  {
+   "id": "oxxo-6",
+   "caso": "monto_distinto",
+   "archivo": "oxxo-6.png",
+   "esperado": {
+    "monto": 1306.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111610005"
+   }
+  },
+  {
+   "id": "captura_banca-1",
+   "caso": "buena",
+   "archivo": "captura_banca-1.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111620000"
+   }
+  },
+  {
+   "id": "captura_banca-2",
+   "caso": "buena",
+   "archivo": "captura_banca-2.png",
+   "esperado": {
+    "monto": 1334.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111620001"
+   }
+  },
+  {
+   "id": "captura_banca-3",
+   "caso": "buena",
+   "archivo": "captura_banca-3.png",
+   "esperado": {
+    "monto": 1361.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111620002"
+   }
+  },
+  {
+   "id": "captura_banca-4",
+   "caso": "buena",
+   "archivo": "captura_banca-4.png",
+   "esperado": {
+    "monto": 1388.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111620003"
+   }
+  },
+  {
+   "id": "captura_banca-5",
+   "caso": "clave_repetida",
+   "archivo": "captura_banca-5.png",
+   "esperado": {
+    "monto": 1307.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Ejemplo",
+    "claveRastreo": "DEMO2026111620000"
+   }
+  },
+  {
+   "id": "captura_banca-6",
+   "caso": "monto_distinto",
+   "archivo": "captura_banca-6.png",
+   "esperado": {
+    "monto": 1306.47,
+    "fecha": "2026-11-16",
+    "banco": "Banco Demo del Valle",
+    "claveRastreo": "DEMO2026111620005"
+   }
+  }
+ ]
+}
