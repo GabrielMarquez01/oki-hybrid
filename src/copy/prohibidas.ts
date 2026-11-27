@@ -8,6 +8,8 @@ export const FRASES_PROHIBIDAS: readonly RegExp[] = [
   /verified\s+by\s+(the\s+)?bank/i,
   /hecho\s+con\s+(ia|inteligencia\s+artificial)/i,
   /sin\s+(ia|inteligencia\s+artificial)/i,
+  /made\s+with\s+(ai|artificial\s+intelligence)/i,
+  /without\s+(any\s+)?(ai|artificial\s+intelligence)\b/i,
 ];
 
 export function frasesProhibidasEn(texto: string): string[] {

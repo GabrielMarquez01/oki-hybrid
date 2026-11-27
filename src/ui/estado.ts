@@ -2,6 +2,7 @@ import type { Borrador, TipoMensaje } from "../ia/mensaje";
 import type { ModoIA, ResultadoLectura } from "../lector/lector-hibrido";
 import type { Cobro } from "../reglas/libro";
 import type { Evaluacion } from "../reglas/motor";
+import type { Idioma } from "./textos";
 
 export interface Analisis {
   cobroId: string;
@@ -11,6 +12,8 @@ export interface Analisis {
   resultado?: ResultadoLectura;
   evaluacion?: Evaluacion;
   error?: string;
+  /** Raw provider message, shown small next to the plain-language explanation. */
+  detalleTecnico?: string;
   aprobado: boolean;
 }
 
@@ -32,8 +35,9 @@ export interface Estado {
   clavesUsadas: string[];
   seleccionado: string | null;
   modo: ModoIA;
-  /** Set when Firebase could not be initialised (missing config): reading is disabled and this is shown. */
-  errorConfig: string | null;
+  idioma: Idioma;
+  /** Names of the missing VITE_FIREBASE_* variables when Firebase could not be initialised: reading is disabled. */
+  errorConfig: string[] | null;
   appCheck: "depuracion" | "recaptcha" | "sin_configurar" | "simulado";
   iaLocal: EstadoIALocal;
   analisis: Analisis | null;

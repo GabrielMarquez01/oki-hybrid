@@ -25,11 +25,11 @@ export function leerConfigFirebase(env: EntornoFirebase): { config: FirebaseOpti
   return { config };
 }
 
-export type ResultadoFirebase = { ai: AI; appCheck: "depuracion" | "recaptcha" | "sin_configurar" } | { error: string };
+export type ResultadoFirebase = { ai: AI; appCheck: "depuracion" | "recaptcha" | "sin_configurar" } | { faltan: string[] };
 
 export function iniciarFirebase(env: EntornoFirebase, desarrollo: boolean): ResultadoFirebase {
   const leido = leerConfigFirebase(env);
-  if ("faltan" in leido) return { error: `Falta configurar Firebase: ${leido.faltan.join(", ")} (ver .env.example).` };
+  if ("faltan" in leido) return { faltan: leido.faltan };
   const app = initializeApp(leido.config);
 
   // App Check is enforced for Firebase AI Logic. The debug provider is for local development ONLY: it is honoured

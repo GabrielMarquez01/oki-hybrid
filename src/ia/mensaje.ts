@@ -55,7 +55,8 @@ export interface Borrador {
   /** `plantilla` = the fixed template, used when the model did not answer or answered something unusable. */
   origen: "modelo" | "plantilla";
   camino: Camino;
-  aviso?: string;
+  /** Why the template was used instead of the model (the UI turns it into text). */
+  aviso?: { tipo: "inutilizable" } | { tipo: "fallo"; detalle: string };
 }
 
 /** Model text is accepted only if it is non-empty, short, and free of the claims in copy/prohibidas.ts. */
@@ -70,9 +71,9 @@ export async function redactarMensaje(modelo: ModeloIA, tipo: TipoMensaje, cobro
     const texto = resultado.response.text().trim();
     const camino = caminoDe(resultado.response.inferenceSource);
     if (textoUtilizable(texto)) return { texto, origen: "modelo", camino };
-    return { texto: plantillaMensaje(tipo, cobro), origen: "plantilla", camino: "no_reportado", aviso: "La respuesta del modelo no se pudo usar." };
+    return { texto: plantillaMensaje(tipo, cobro), origen: "plantilla", camino: "no_reportado", aviso: { tipo: "inutilizable" } };
   } catch (error: unknown) {
-    const detalle = error instanceof Error ? error.message : "error desconocido";
-    return { texto: plantillaMensaje(tipo, cobro), origen: "plantilla", camino: "no_reportado", aviso: `El modelo no respondió (${detalle}).` };
+    const detalle = error instanceof Error ? error.message : "unknown error";
+    return { texto: plantillaMensaje(tipo, cobro), origen: "plantilla", camino: "no_reportado", aviso: { tipo: "fallo", detalle } };
   }
 }

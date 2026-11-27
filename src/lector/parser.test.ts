@@ -104,14 +104,14 @@ describe("bytesABase64", () => {
   });
 });
 
-import { explicarFallo } from "./parser";
-describe("explicarFallo", () => {
-  it("explains the common provider failures in plain Spanish", () => {
-    expect(explicarFallo("Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.")).toContain("modo privado");
-    expect(explicarFallo("AI: Firebase App Check token is invalid. (AI/fetch-error)")).toContain("App Check");
-    expect(explicarFallo("[403] The caller does not have permission")).toContain("rechazó");
-    expect(explicarFallo("[429] Resource has been exhausted (quota)")).toContain("cuota");
-    expect(explicarFallo("Failed to fetch")).toContain("conectar");
-    expect(explicarFallo("algo raro")).toBe("No se pudo completar la lectura.");
+import { clasificarFallo } from "./parser";
+describe("clasificarFallo", () => {
+  it("classifies the common provider failures", () => {
+    expect(clasificarFallo("Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.")).toBe("modo_privado");
+    expect(clasificarFallo("AI: Firebase App Check token is invalid. (AI/fetch-error)")).toBe("app_check");
+    expect(clasificarFallo("[403] The caller does not have permission")).toBe("app_check");
+    expect(clasificarFallo("[429] Resource has been exhausted (quota)")).toBe("cuota");
+    expect(clasificarFallo("Failed to fetch")).toBe("red");
+    expect(clasificarFallo("algo raro")).toBe("otro");
   });
 });

@@ -84,19 +84,13 @@ export function bytesABase64(bytes: Uint8Array): string {
   return btoa(binario);
 }
 
-/** Plain-Spanish explanation of a provider failure; the technical text is still shown next to it by the UI. */
-export function explicarFallo(mensaje: string): string {
-  if (/ONLY_ON_DEVICE|on-device model is not available/i.test(mensaje)) {
-    return "El modo privado necesita la IA local y este navegador no la tiene lista. Pulsa «Preparar IA local» o cambia de modo.";
-  }
-  if (/app ?check|permission[_ ]denied|\b403\b|unauthenticated|\b401\b/i.test(mensaje)) {
-    return "El servicio de IA rechazó la solicitud (revisa App Check y la configuración de Firebase).";
-  }
-  if (/\b429\b|quota|resource[_ ]exhausted|rate limit/i.test(mensaje)) {
-    return "El servicio de IA no tiene cuota disponible por ahora. Intenta más tarde.";
-  }
-  if (/failed to fetch|network|internet_disconnected/i.test(mensaje)) {
-    return "No se pudo conectar con el servicio de IA.";
-  }
-  return "No se pudo completar la lectura.";
+export type TipoFallo = "modo_privado" | "app_check" | "cuota" | "red" | "otro";
+
+/** Classifies a provider failure message so the UI can explain it in the user's language. */
+export function clasificarFallo(mensaje: string): TipoFallo {
+  if (/ONLY_ON_DEVICE|on-device model is not available/i.test(mensaje)) return "modo_privado";
+  if (/app ?check|permission[_ ]denied|\b403\b|unauthenticated|\b401\b/i.test(mensaje)) return "app_check";
+  if (/\b429\b|quota|resource[_ ]exhausted|rate limit/i.test(mensaje)) return "cuota";
+  if (/failed to fetch|network|internet_disconnected/i.test(mensaje)) return "red";
+  return "otro";
 }

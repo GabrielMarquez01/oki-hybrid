@@ -65,11 +65,11 @@ describe("redactarMensaje", () => {
     const b = await redactarMensaje(modeloQue(new Error("App Check token rechazado")), "recordatorio_cobro", cobro);
     expect(b.origen).toBe("plantilla");
     expect(b.texto).toBe(plantillaMensaje("recordatorio_cobro", cobro));
-    expect(b.aviso).toContain("App Check token rechazado");
+    expect(b.aviso).toEqual({ tipo: "fallo", detalle: "App Check token rechazado" });
   });
   it("falls back to the template when the model's text is unusable", async () => {
     const b = await redactarMensaje(modeloQue("Pago verificado por el banco, gracias."), "confirmacion_pago", cobro);
     expect(b.origen).toBe("plantilla");
-    expect(b.aviso).toBeDefined();
+    expect(b.aviso).toEqual({ tipo: "inutilizable" });
   });
 });

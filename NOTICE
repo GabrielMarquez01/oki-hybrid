@@ -1,0 +1,38 @@
+oki-hybrid
+Copyright 2026 the oki-hybrid authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+== Code ported from another codebase ==
+The receipt-matching rules in src/reglas/motor.ts and src/reglas/politica.ts, and the quitarValla helper in
+src/lector/parser.ts, were ported (and simplified) from OKI's private "oki-lector" module, commit
+be090b120d4c339a5dcd2935a242506606042a0c (2026-11-26), branch f1/196-oki-pantalla-suscriptor:
+  - src/oki-lector/comprobantes/empatar.ts      -> empatarComprobante: confidence, key reuse, date window, amount
+  - src/oki-lector/comprobantes/lector-real.ts  -> the exact-amount check of conciliar(); quitarValla()
+  - src/oki-lector/politica.ts                  -> confianzaMinima = 0.8, ventanaComprobanteDias = 7
+  - src/oki-lector/libro/index.ts               -> the "DEMO-" id and "DEMO " client-name convention of the demo ledger
+
+What changed on purpose:
+  - The charge is chosen by the user, not found by searching the receipt's reference text.
+  - Amount: exact match against the balance, in cents (the original filtered by "<= balance" and then required equality).
+  - Keys are compared ignoring spaces and case; an unreadable key blocks the receipt.
+  - Every check is always computed so the screen can show all of them; the blocking reason is still the first
+    failing one, in the original order (confidence, key, date, amount).
+  - Approval re-runs the rules (the original had no approval step in this module).
+  - "Used" keys are those of receipts the owner approved (the original also recorded every reading in a spend ledger).
+What was NOT ported: destination-account check, payment-method normalisation, spending limits and ledger, retries and
+circuit breaker, the previous AI reader and its SDK, payment-provider integration.
+
+== Demo data ==
+public/ejemplos/spei-1.png, spei-2.png, spei-5.png, spei-6.png are fictitious receipts ("Documento ficticio para
+pruebas") generated for OKI's test fixtures (fixtures/comprobantes-ficticios, same commit). No real person, account or
+bank data. All charges and clients in the demo ledger are invented.
+
+== Brand assets ==
+public/brand/* are crops of the "OKI de AsisT" brand sheet (2026-11-09). The names, logos and mascot are the owner's;
+Apache-2.0 section 6 applies: no trademark licence is granted by this repository.
+
+== Third-party components ==
+Firebase JS SDK (firebase 13.4.0, including @firebase/ai) - Apache-2.0
+Vite, Vitest (development) - MIT
+TypeScript (development) - Apache-2.0

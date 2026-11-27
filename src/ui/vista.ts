@@ -1,9 +1,9 @@
 // Pure rendering: state in, HTML string out. Every dynamic value goes through esc() (model output is untrusted).
 import { formatoMonto, type Cobro } from "../reglas/libro";
 import type { Evaluacion, LecturaComprobante } from "../reglas/motor";
-import type { Analisis, Estado, EstadoMensaje } from "./estado";
-import { CAMINOS, CAMINOS_MENSAJE, EJEMPLOS, MODOS, MOTIVOS, PASOS, TITULOS_VERIFICACION } from "./textos";
 import type { ModoIA } from "../lector/lector-hibrido";
+import type { Analisis, Estado, EstadoMensaje } from "./estado";
+import { TEXTOS, type Idioma, type Textos } from "./textos";
 
 export function esc(valor: unknown): string {
   return String(valor)
@@ -15,15 +15,16 @@ export function esc(valor: unknown): string {
 }
 
 const base = (import.meta.env.BASE_URL ?? "/").replace(/\/?$/, "/");
+const SDK_MODO: Record<ModoIA, string> = { local_o_nube: "PREFER_ON_DEVICE", solo_local: "ONLY_ON_DEVICE", solo_nube: "ONLY_IN_CLOUD" };
 
-function etiquetaEstado(cobro: Cobro, estado: Estado): { texto: string; clase: string } {
+function etiquetaEstado(cobro: Cobro, estado: Estado, t: Textos): { texto: string; clase: string } {
   const a = estado.analisis;
-  if (a && a.cobroId === cobro.id && !a.aprobado && a.evaluacion?.estado === "por_confirmar") return { texto: "Por confirmar", clase: "pendiente" };
+  if (a && a.cobroId === cobro.id && !a.aprobado && a.evaluacion?.estado === "por_confirmar") return { texto: t.estadoCobro.por_confirmar, clase: "pendiente" };
   switch (cobro.estado) {
-    case "pagado": return { texto: "Pagado", clase: "ok" };
-    case "vencido": return { texto: "Vencido", clase: "alerta" };
-    case "por_confirmar": return { texto: "Por confirmar", clase: "pendiente" };
-    default: return { texto: "Pendiente", clase: "pendiente" };
+    case "pagado": return { texto: t.estadoCobro.pagado, clase: "ok" };
+    case "vencido": return { texto: t.estadoCobro.vencido, clase: "alerta" };
+    case "por_confirmar": return { texto: t.estadoCobro.por_confirmar, clase: "pendiente" };
+    default: return { texto: t.estadoCobro.pendiente, clase: "pendiente" };
   }
 }
 
@@ -36,24 +37,24 @@ function pasoActual(estado: Estado): number {
   return a.evaluacion?.estado === "por_confirmar" ? 4 : 3;
 }
 
-function vistaPasos(estado: Estado): string {
+function vistaPasos(estado: Estado, t: Textos): string {
   const actual = pasoActual(estado);
-  return `<ol class="pasos" aria-label="Pasos">${PASOS.map(
-    (nombre, i) => `<li class="${i < actual ? "hecho" : i === actual ? "actual" : ""}"${i === actual ? ' aria-current="step"' : ""}><span>${i + 1}</span>${esc(nombre)}</li>`,
-  ).join("")}</ol>`;
+  return `<ol class="pasos" aria-label="${esc(t.pasosEtiqueta)}">${t.pasos
+    .map((nombre, i) => `<li class="${i < actual ? "hecho" : i === actual ? "actual" : ""}"${i === actual ? ' aria-current="step"' : ""}><span>${i + 1}</span>${esc(nombre)}</li>`)
+    .join("")}</ol>`;
 }
 
-function vistaCobros(estado: Estado): string {
+function vistaCobros(estado: Estado, t: Textos): string {
   const ocupado = estado.analisis?.fase === "leyendo";
   return `<section class="tarjeta" aria-labelledby="t-cobros">
-    <h2 id="t-cobros">Cobros de la semana <span class="demo">DEMO</span></h2>
+    <h2 id="t-cobros">${esc(t.cobrosTitulo)} <span class="demo">DEMO</span></h2>
     <ul class="cobros">${estado.cobros
       .map((c) => {
-        const e = etiquetaEstado(c, estado);
+        const e = etiquetaEstado(c, estado, t);
         const sel = estado.seleccionado === c.id;
         return `<li><button class="cobro${sel ? " sel" : ""}" data-accion="seleccionar" data-id="${esc(c.id)}" ${ocupado ? "disabled" : ""} aria-pressed="${sel}">
           <span class="cobro-fila"><strong>${esc(c.cliente)}</strong><span class="monto">${esc(formatoMonto(c.saldo > 0 ? c.saldo : c.monto))}</span></span>
-          <span class="cobro-fila chico"><span>${esc(c.concepto)} · vence ${esc(c.vencimiento)}</span><span class="etiqueta ${e.clase}">${esc(e.texto)}</span></span>
+          <span class="cobro-fila chico"><span>${esc(c.concepto)} · ${esc(t.vence)} ${esc(c.vencimiento)}</span><span class="etiqueta ${e.clase}">${esc(e.texto)}</span></span>
           <span class="chico id">${esc(c.id)}</span>
         </button></li>`;
       })
@@ -61,151 +62,151 @@ function vistaCobros(estado: Estado): string {
   </section>`;
 }
 
-function vistaModo(estado: Estado): string {
+function vistaModo(estado: Estado, t: Textos): string {
   const il = estado.iaLocal;
-  let estadoLocal = "Aún no preparada.";
-  if (il.fase === "preparando") estadoLocal = il.progreso === null ? "Preparando…" : `Preparando… ${Math.round(il.progreso * 100)} %`;
-  if (il.fase === "lista") estadoLocal = "Lista (si este equipo la admite).";
-  if (il.fase === "error") estadoLocal = `No se pudo preparar: ${il.mensaje}`;
-  const ac: Record<Estado["appCheck"], string> = {
-    depuracion: "App Check: token de depuración (solo desarrollo)",
-    recaptcha: "App Check: reCAPTCHA",
-    sin_configurar: "App Check: sin configurar (la nube no responderá)",
-    simulado: "SIMULADO · solo desarrollo, sin Firebase",
-  };
+  let estadoLocal = t.iaSinPreparar;
+  if (il.fase === "preparando") estadoLocal = t.iaPreparando(il.progreso === null ? null : Math.round(il.progreso * 100));
+  if (il.fase === "lista") estadoLocal = t.iaLista;
+  if (il.fase === "error") estadoLocal = t.iaError(il.mensaje);
   return `<section class="tarjeta" aria-labelledby="t-ia">
-    <h2 id="t-ia">Cómo se lee</h2>
-    <div class="modos" role="radiogroup" aria-label="Modo de inferencia">${(Object.keys(MODOS) as ModoIA[])
+    <h2 id="t-ia">${esc(t.comoSeLee)}</h2>
+    <div class="modos" role="radiogroup" aria-label="${esc(t.modoGrupo)}">${(Object.keys(t.modos) as ModoIA[])
       .map((m) => `<label class="modo${estado.modo === m ? " sel" : ""}">
         <input type="radio" name="modo" value="${m}" ${estado.modo === m ? "checked" : ""} data-accion="modo">
-        <span><strong>${esc(MODOS[m].titulo)}</strong><small>${esc(MODOS[m].detalle)} <code>${esc(MODOS[m].sdk)}</code></small></span>
+        <span><strong>${esc(t.modos[m].titulo)}</strong><small>${esc(t.modos[m].detalle)} <code>${SDK_MODO[m]}</code></small></span>
       </label>`)
       .join("")}</div>
     <div class="fila-ia">
-      <button class="secundario" data-accion="preparar" ${il.fase === "preparando" || estado.errorConfig ? "disabled" : ""}>Preparar IA local</button>
+      <button class="secundario" data-accion="preparar" ${il.fase === "preparando" || estado.errorConfig ? "disabled" : ""}>${esc(t.preparar)}</button>
       <span id="ia-estado" class="chico" aria-live="polite">${esc(estadoLocal)}</span>
     </div>
-    <p class="chico nota">${esc(ac[estado.appCheck])}</p>
-    ${estado.errorConfig ? `<p class="aviso" role="alert">${esc(estado.errorConfig)}</p>` : ""}
+    <p class="chico nota">${esc(t.appCheck[estado.appCheck])}</p>
+    ${estado.errorConfig ? `<p class="aviso" role="alert">${esc(t.faltaConfig(estado.errorConfig))}</p>` : ""}
   </section>`;
 }
 
-function vistaLectura(l: LecturaComprobante, camino: string, ms: number): string {
+function vistaLectura(l: LecturaComprobante, camino: string, ms: number, t: Textos): string {
   const fila = (nombre: string, valor: string | null) =>
-    `<tr><th scope="row">${esc(nombre)}</th><td>${valor === null ? '<em class="no-leido">no se leyó</em>' : esc(valor)}</td></tr>`;
+    `<tr><th scope="row">${esc(nombre)}</th><td>${valor === null ? `<em class="no-leido">${esc(t.noSeLeyo)}</em>` : esc(valor)}</td></tr>`;
   return `<div class="bloque">
-    <h3>Lo que leyó la IA <span class="camino">${esc(camino)}</span></h3>
+    <h3>${esc(t.lecturaTitulo)} <span class="camino">${esc(camino)}</span></h3>
     <table class="lectura"><tbody>
-      ${fila("Monto", l.monto === null ? null : formatoMonto(l.monto))}
-      ${fila("Fecha", l.fecha)}
-      ${fila("Banco", l.banco)}
-      ${fila("Clave de rastreo", l.claveRastreo)}
-      ${fila("Confianza", l.confianza.toFixed(2))}
+      ${fila(t.campos.monto, l.monto === null ? null : formatoMonto(l.monto))}
+      ${fila(t.campos.fecha, l.fecha)}
+      ${fila(t.campos.banco, l.banco)}
+      ${fila(t.campos.clave, l.claveRastreo)}
+      ${fila(t.campos.confianza, l.confianza.toFixed(2))}
     </tbody></table>
-    <p class="chico nota">${(ms / 1000).toFixed(1)} s · La IA solo lee; las reglas de abajo deciden.</p>
+    <p class="chico nota">${(ms / 1000).toFixed(1)} ${esc(t.segundos)} · ${esc(t.soloLee)}</p>
   </div>`;
 }
 
-function vistaReglas(ev: Evaluacion, aprobado: boolean): string {
+function vistaReglas(ev: Evaluacion, aprobado: boolean, t: Textos): string {
   const icono = { ok: "✓", falla: "✕", sin_datos: "?" } as const;
   const veredicto =
     ev.estado === "por_confirmar"
-      ? `<p class="veredicto ok" role="status">Las reglas no encontraron problemas.${aprobado ? "" : " Falta tu aprobación."}</p>`
-      : `<p class="veredicto alerta" role="status">Sospechoso: ${esc(ev.motivo ? MOTIVOS[ev.motivo] : "revisa el comprobante.")} No se puede aprobar.</p>`;
+      ? `<p class="veredicto ok" role="status">${esc(t.reglasOk + (aprobado ? "" : t.faltaAprobacion))}</p>`
+      : `<p class="veredicto alerta" role="status">${esc(t.sospechoso(ev.motivo ? t.motivos[ev.motivo] : t.revisaComprobante))}</p>`;
   return `<div class="bloque">
-    <h3>Lo que deciden las reglas</h3>
+    <h3>${esc(t.reglasTitulo)}</h3>
     <ul class="reglas">${ev.verificaciones
-      .map((v) => `<li class="${v.estado}"><span class="ico" aria-hidden="true">${icono[v.estado]}</span><span><strong>${esc(TITULOS_VERIFICACION[v.id])}</strong><small>${esc(v.detalle)}</small></span></li>`)
+      .map((v) => `<li class="${v.estado}"><span class="ico" aria-hidden="true">${icono[v.estado]}</span><span><strong>${esc(t.tituloVerificacion[v.id])}</strong><small>${esc(t.detalle(v.detalle))}</small></span></li>`)
       .join("")}</ul>
     ${veredicto}
   </div>`;
 }
 
-function vistaMensaje(m: EstadoMensaje | null, cobro: Cobro | undefined, copiado: boolean): string {
+function vistaMensaje(m: EstadoMensaje | null, cobro: Cobro | undefined, copiado: boolean, t: Textos): string {
   if (!m || !cobro || m.cobroId !== cobro.id) return "";
   if (m.fase === "redactando") {
-    return `<div class="bloque"><h3>Mensaje para tu cliente</h3><p class="chico" aria-live="polite"><span class="giro" aria-hidden="true"></span> Redactando el borrador…</p></div>`;
+    return `<div class="bloque"><h3>${esc(t.mensajeTitulo)}</h3><p class="chico" aria-live="polite"><span class="giro" aria-hidden="true"></span> ${esc(t.redactando)}</p></div>`;
   }
   const b = m.borrador;
   if (!b) return "";
   return `<div class="bloque">
-    <h3>Mensaje para tu cliente <span class="camino">${esc(CAMINOS_MENSAJE[b.origen === "plantilla" ? "no_reportado" : b.camino])}</span></h3>
-    <blockquote class="mensaje">${esc(b.texto)}</blockquote>
-    ${b.aviso ? `<p class="chico nota">${esc(b.aviso)} Se usó la plantilla fija.</p>` : ""}
-    <div class="acciones"><button class="secundario" data-accion="copiar">${copiado ? "Copiado" : "Copiar mensaje"}</button></div>
+    <h3>${esc(t.mensajeTitulo)} <span class="camino">${esc(t.caminosMensaje[b.origen === "plantilla" ? "no_reportado" : b.camino])}</span></h3>
+    <blockquote class="mensaje" lang="es">${esc(b.texto)}</blockquote>
+    <p class="chico nota">${esc(t.mensajeEnEspanol)}${b.aviso ? " " + esc(t.avisoMensaje(b.aviso)) : ""}</p>
+    <div class="acciones"><button class="secundario" data-accion="copiar">${esc(copiado ? t.copiado : t.copiar)}</button></div>
   </div>`;
 }
 
-function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro): string {
+function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro, t: Textos): string {
   let cuerpo = "";
   if (a.fase === "leyendo") {
-    cuerpo = `<p class="leyendo" aria-live="polite"><span class="giro" aria-hidden="true"></span> Leyendo el comprobante… la primera lectura con IA local puede tardar un poco.</p>`;
+    cuerpo = `<p class="leyendo" aria-live="polite"><span class="giro" aria-hidden="true"></span> ${esc(t.leyendo)}</p>`;
   } else if (a.fase === "error") {
-    cuerpo = `<p class="aviso" role="alert">${esc(a.error ?? "No se pudo leer el comprobante.")}</p>
-      <div class="acciones"><button class="secundario" data-accion="descartar">Intentar con otro</button></div>`;
+    cuerpo = `<p class="aviso" role="alert">${esc(a.error ?? t.errGenerico)}${a.detalleTecnico ? ` <small>${esc(t.detalleTecnico)}: ${esc(a.detalleTecnico)}</small>` : ""}</p>
+      <div class="acciones"><button class="secundario" data-accion="descartar">${esc(t.otro)}</button></div>`;
   } else if (a.resultado && a.evaluacion) {
     const puede = a.evaluacion.estado === "por_confirmar" && !a.aprobado;
-    cuerpo = `${vistaLectura(a.resultado.lectura, CAMINOS[a.resultado.camino], a.resultado.ms)}
-      ${vistaReglas(a.evaluacion, a.aprobado)}
-      ${a.aprobado ? `<p class="veredicto ok" role="status">Aprobaste este pago. ${esc(cobro.cliente)} queda al corriente.</p>` : ""}
-      ${puede ? `<div class="acciones"><button class="primario" data-accion="aprobar">Tú apruebas</button><button class="secundario" data-accion="descartar">Descartar</button></div>` : ""}
-      ${!puede && !a.aprobado ? `<div class="acciones"><button class="secundario" data-accion="descartar">Probar con otro comprobante</button></div>` : ""}
-      ${vistaMensaje(estado.mensaje, cobro, estado.copiado)}`;
+    cuerpo = `${vistaLectura(a.resultado.lectura, t.caminos[a.resultado.camino], a.resultado.ms, t)}
+      ${vistaReglas(a.evaluacion, a.aprobado, t)}
+      ${a.aprobado ? `<p class="veredicto ok" role="status">${esc(t.aprobo(cobro.cliente))}</p>` : ""}
+      ${puede ? `<div class="acciones"><button class="primario" data-accion="aprobar">${esc(t.tuApruebas)}</button><button class="secundario" data-accion="descartar">${esc(t.descartar)}</button></div>` : ""}
+      ${!puede && !a.aprobado ? `<div class="acciones"><button class="secundario" data-accion="descartar">${esc(t.probarOtro)}</button></div>` : ""}
+      ${vistaMensaje(estado.mensaje, cobro, estado.copiado, t)}`;
   }
   return `<div class="analisis">
-    <figure class="vista-previa"><img src="${esc(a.vistaPrevia)}" alt="Comprobante subido: ${esc(a.nombreArchivo)}"><figcaption class="chico">${esc(a.nombreArchivo)}</figcaption></figure>
+    <figure class="vista-previa"><img src="${esc(a.vistaPrevia)}" alt="${esc(t.altComprobante(a.nombreArchivo))}"><figcaption class="chico">${esc(a.nombreArchivo)}</figcaption></figure>
     <div class="analisis-cuerpo">${cuerpo}</div>
   </div>`;
 }
 
-function vistaEntrada(estado: Estado, cobro: Cobro): string {
-  const lectura = estado.errorConfig !== null;
+function vistaEntrada(estado: Estado, cobro: Cobro, t: Textos): string {
+  const sinConfig = estado.errorConfig !== null;
   return `<div class="zona" data-zona>
-    <p><strong>Sube la foto del comprobante</strong> de ${esc(cobro.cliente)} (${esc(formatoMonto(cobro.saldo))}).</p>
-    <p class="chico">JPEG o PNG, hasta 8 MB. Arrástrala aquí o elige un archivo. Solo comprobantes ficticios.</p>
+    <p><strong>${esc(t.suba(cobro.cliente, formatoMonto(cobro.saldo)))}</strong></p>
+    <p class="chico">${esc(t.subaNota)}</p>
     <div class="acciones">
-      <button class="primario" data-accion="subir" ${lectura ? "disabled" : ""}>Elegir foto</button>
-      ${cobro.estado !== "pagado" ? `<button class="secundario" data-accion="recordatorio">Redactar recordatorio</button>` : ""}
+      <button class="primario" data-accion="subir" ${sinConfig ? "disabled" : ""}>${esc(t.elegirFoto)}</button>
+      ${cobro.estado !== "pagado" ? `<button class="secundario" data-accion="recordatorio">${esc(t.recordatorio)}</button>` : ""}
     </div>
-    <div class="ejemplos"><span class="chico">¿Sin comprobante? Usa uno de ejemplo (ficticio):</span>
-      <div class="ejemplos-fila">${EJEMPLOS.map((e) => `<button class="ejemplo" data-accion="ejemplo" data-ejemplo="${e.id}" ${lectura ? "disabled" : ""}><img src="${base}ejemplos/${e.id}.png" alt="" width="40" height="52" loading="lazy"><span><strong>${esc(e.titulo)}</strong><small>${esc(e.nota)}</small></span></button>`).join("")}</div>
+    <div class="ejemplos"><span class="chico">${esc(t.sinComprobante)}</span>
+      <div class="ejemplos-fila">${t.ejemplos.map((e) => `<button class="ejemplo" data-accion="ejemplo" data-ejemplo="${e.id}" ${sinConfig ? "disabled" : ""}><img src="${base}ejemplos/${e.id}.png" alt="" width="40" height="52" loading="lazy"><span><strong>${esc(e.titulo)}</strong><small>${esc(e.nota)}</small></span></button>`).join("")}</div>
     </div>
   </div>`;
 }
 
-function vistaTrabajo(estado: Estado): string {
+function vistaTrabajo(estado: Estado, t: Textos): string {
   const cobro = estado.cobros.find((c) => c.id === estado.seleccionado);
-  if (!cobro) return `<section class="tarjeta"><h2>Comprobante</h2><p>Elige un cobro de la lista para empezar.</p></section>`;
-  const cabecera = `<h2>${esc(cobro.cliente)} <span class="demo">DEMO</span></h2>
-    <p class="resumen">${esc(cobro.concepto)} · ${esc(formatoMonto(cobro.monto))} · vence ${esc(cobro.vencimiento)}</p>`;
+  if (!cobro) return `<section class="tarjeta"><h2>${esc(t.comprobanteTitulo)}</h2><p>${esc(t.elegirCobro)}</p></section>`;
+  const resumen = `<p class="resumen">${esc(cobro.concepto)} · ${esc(formatoMonto(cobro.monto))} · ${esc(t.vence)} ${esc(cobro.vencimiento)}</p>`;
+  const cabecera = `<h2 id="t-trabajo">${esc(cobro.cliente)} <span class="demo">DEMO</span></h2>${resumen}`;
   if (cobro.estado === "pagado" && !estado.analisis) {
-    return `<section class="tarjeta">${cabecera}<p class="veredicto ok">Este cobro ya está pagado.</p>${vistaMensaje(estado.mensaje, cobro, estado.copiado)}</section>`;
+    return `<section class="tarjeta">${cabecera}<p class="veredicto ok">${esc(t.yaPagado)}</p>${vistaMensaje(estado.mensaje, cobro, estado.copiado, t)}</section>`;
   }
-  const cuerpo = estado.analisis && estado.analisis.cobroId === cobro.id ? vistaAnalisis(estado.analisis, estado, cobro) : `${vistaEntrada(estado, cobro)}${vistaMensaje(estado.mensaje, cobro, estado.copiado)}`;
-  return `<section class="tarjeta" aria-labelledby="t-trabajo">${cabecera.replace("<h2>", '<h2 id="t-trabajo">')}${vistaPasos(estado)}${cuerpo}</section>`;
+  const cuerpo =
+    estado.analisis && estado.analisis.cobroId === cobro.id
+      ? vistaAnalisis(estado.analisis, estado, cobro, t)
+      : `${vistaEntrada(estado, cobro, t)}${vistaMensaje(estado.mensaje, cobro, estado.copiado, t)}`;
+  return `<section class="tarjeta" aria-labelledby="t-trabajo">${cabecera}${vistaPasos(estado, t)}${cuerpo}</section>`;
+}
+
+function selectorIdioma(actual: Idioma): string {
+  return `<div class="idioma" role="group" aria-label="Language / Idioma">${(["es", "en"] as const)
+    .map((i) => `<button class="${i === actual ? "sel" : ""}" data-accion="idioma" data-idioma="${i}" aria-pressed="${i === actual}" lang="${i}">${i.toUpperCase()}</button>`)
+    .join("")}</div>`;
 }
 
 export function vistaApp(estado: Estado): string {
-  return `<div class="banda-demo" role="note"><strong>DEMO</strong> · Todos los datos son ficticios. No subas comprobantes reales.</div>
+  const t = TEXTOS[estado.idioma];
+  return `<div class="banda-demo" role="note"><strong>DEMO</strong> · ${esc(t.banda)}</div>
   <header class="cabecera">
-    <img class="marca" src="${base}brand/oki-wordmark.png" alt="OKI de AsisT" width="220" height="107">
-    <div><h1>Revisa tus comprobantes. <span>Tú apruebas.</span></h1>
-    <p>OKI lee el comprobante, aplica reglas fijas y tú decides. La IA solo lee.</p></div>
+    <img class="marca" src="${base}brand/oki-wordmark.png" alt="${esc(t.marcaAlt)}" width="220" height="107">
+    <div class="cabecera-texto"><h1>${esc(t.titulo1)} <span>${esc(t.titulo2)}</span></h1>
+    <p>${esc(t.subtitulo)}</p></div>
+    ${selectorIdioma(estado.idioma)}
   </header>
   <main class="rejilla">
-    <div class="col-izq">${vistaCobros(estado)}${vistaModo(estado)}</div>
-    <div class="col-der">${vistaTrabajo(estado)}</div>
+    <div class="col-izq">${vistaCobros(estado, t)}${vistaModo(estado, t)}</div>
+    <div class="col-der">${vistaTrabajo(estado, t)}</div>
   </main>
   <footer class="pie">
-    <details class="ayuda"><summary>Cómo probar en un minuto</summary>
-      <ol>
-        <li>Pulsa «Preparar IA local» (solo la primera vez; descarga el modelo del navegador).</li>
-        <li>Con DEMO-001 elegido, usa «Ejemplo 1»: la IA lee, las reglas dan su veredicto y tú apruebas.</li>
-        <li>Prueba «Ejemplo 3» sobre otro cobro: repite la clave de rastreo y las reglas lo frenan.</li>
-        <li>Cambia el modo arriba para comparar la lectura local con la de la nube.</li>
-      </ol>
-      <p class="chico">La IA local requiere Chrome de escritorio 139 o superior. Si tu Chrome no la ofrece, activa la bandera <code>prompt-api-for-gemini-nano-multimodal-input</code> en <code>chrome://flags</code> y reinicia.</p>
+    <details class="ayuda"><summary>${esc(t.ayudaTitulo)}</summary>
+      <ol>${t.ayudaPasos.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+      <p class="chico">${esc(t.ayudaNota)} <code>prompt-api-for-gemini-nano-multimodal-input</code> ${esc(t.ayudaNota2)}</p>
     </details>
-    <p class="chico">Licencia Apache-2.0. Datos de demostración. <button class="enlace" data-accion="reiniciar">Reiniciar demo</button></p>
+    <p class="chico">${esc(t.pie)} <button class="enlace" data-accion="reiniciar">${esc(t.reiniciar)}</button></p>
   </footer>`;
 }

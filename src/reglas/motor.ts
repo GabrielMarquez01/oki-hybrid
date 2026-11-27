@@ -29,10 +29,23 @@ export type Motivo =
 
 export type IdVerificacion = "confianza" | "clave" | "fecha" | "monto";
 
+/** Language-neutral explanation of one check; the UI turns it into text in the user's language. */
+export type Detalle =
+  | { tipo: "confianza"; valor: number; minimo: number }
+  | { tipo: "clave_libre" }
+  | { tipo: "clave_usada"; clave: string }
+  | { tipo: "clave_ilegible" }
+  | { tipo: "fecha"; fecha: string; dias: number; maximo: number; vencimiento: string }
+  | { tipo: "fecha_ilegible" }
+  | { tipo: "monto_ok" }
+  | { tipo: "monto_distinto"; leido: number; saldo: number }
+  | { tipo: "monto_ilegible" }
+  | { tipo: "sin_saldo" };
+
 export interface Verificacion {
   id: IdVerificacion;
   estado: "ok" | "falla" | "sin_datos";
-  detalle: string;
+  detalle: Detalle;
 }
 
 export interface Evaluacion {
@@ -75,47 +88,47 @@ export function evaluarComprobante(
     return {
       estado: "sospechoso",
       motivo: "cobro_sin_saldo",
-      verificaciones: [{ id: "monto", estado: "falla", detalle: "Este cobro ya no tiene saldo pendiente." }],
+      verificaciones: [{ id: "monto", estado: "falla", detalle: { tipo: "sin_saldo" } }],
     };
   }
 
   const verificaciones: Verificacion[] = [];
 
-  verificaciones.push(
-    lectura.confianza >= politica.confianzaMinima
-      ? { id: "confianza", estado: "ok", detalle: `Confianza ${lectura.confianza.toFixed(2)} (mínimo ${politica.confianzaMinima.toFixed(2)}).` }
-      : { id: "confianza", estado: "falla", detalle: `Confianza ${lectura.confianza.toFixed(2)}, menor al mínimo de ${politica.confianzaMinima.toFixed(2)}.` },
-  );
+  verificaciones.push({
+    id: "confianza",
+    estado: lectura.confianza >= politica.confianzaMinima ? "ok" : "falla",
+    detalle: { tipo: "confianza", valor: lectura.confianza, minimo: politica.confianzaMinima },
+  });
 
   if (lectura.claveRastreo === null) {
-    verificaciones.push({ id: "clave", estado: "sin_datos", detalle: "No se leyó la clave de rastreo: no se puede comprobar que no se haya usado antes." });
+    verificaciones.push({ id: "clave", estado: "sin_datos", detalle: { tipo: "clave_ilegible" } });
   } else {
     const usadas = new Set(clavesUsadas.map(normalizarClave));
     verificaciones.push(
       usadas.has(normalizarClave(lectura.claveRastreo))
-        ? { id: "clave", estado: "falla", detalle: `La clave ${lectura.claveRastreo} ya se usó en otro comprobante aprobado.` }
-        : { id: "clave", estado: "ok", detalle: "La clave de rastreo no se había usado." },
+        ? { id: "clave", estado: "falla", detalle: { tipo: "clave_usada", clave: lectura.claveRastreo } }
+        : { id: "clave", estado: "ok", detalle: { tipo: "clave_libre" } },
     );
   }
 
   if (lectura.fecha === null || Number.isNaN(Date.parse(lectura.fecha))) {
-    verificaciones.push({ id: "fecha", estado: "sin_datos", detalle: "No se leyó la fecha del comprobante." });
+    verificaciones.push({ id: "fecha", estado: "sin_datos", detalle: { tipo: "fecha_ilegible" } });
   } else {
     const dias = diasEntre(lectura.fecha, cobro.vencimiento);
-    verificaciones.push(
-      dias <= politica.ventanaComprobanteDias
-        ? { id: "fecha", estado: "ok", detalle: `Fecha ${lectura.fecha}: a ${dias} día(s) del vencimiento (máximo ${politica.ventanaComprobanteDias}).` }
-        : { id: "fecha", estado: "falla", detalle: `Fecha ${lectura.fecha}: a ${dias} días del vencimiento ${cobro.vencimiento} (máximo ${politica.ventanaComprobanteDias}).` },
-    );
+    verificaciones.push({
+      id: "fecha",
+      estado: dias <= politica.ventanaComprobanteDias ? "ok" : "falla",
+      detalle: { tipo: "fecha", fecha: lectura.fecha, dias, maximo: politica.ventanaComprobanteDias, vencimiento: cobro.vencimiento },
+    });
   }
 
   if (lectura.monto === null) {
-    verificaciones.push({ id: "monto", estado: "sin_datos", detalle: "No se leyó el monto del comprobante." });
+    verificaciones.push({ id: "monto", estado: "sin_datos", detalle: { tipo: "monto_ilegible" } });
   } else {
     verificaciones.push(
       centavos(lectura.monto) === centavos(cobro.saldo)
-        ? { id: "monto", estado: "ok", detalle: `El monto coincide con el saldo del cobro.` }
-        : { id: "monto", estado: "falla", detalle: `El comprobante dice ${lectura.monto.toFixed(2)} y el saldo es ${cobro.saldo.toFixed(2)}.` },
+        ? { id: "monto", estado: "ok", detalle: { tipo: "monto_ok" } }
+        : { id: "monto", estado: "falla", detalle: { tipo: "monto_distinto", leido: lectura.monto, saldo: cobro.saldo } },
     );
   }
 

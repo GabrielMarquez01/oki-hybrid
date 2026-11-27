@@ -10,11 +10,12 @@ import {
   type ModeloIA,
   type ModoIA,
 } from "./lector/lector-hibrido";
-import { ErrorLector, explicarFallo } from "./lector/parser";
+import { clasificarFallo, ErrorLector } from "./lector/parser";
 import { cobrosDemo } from "./reglas/libro";
 import { aprobarPago, evaluarComprobante } from "./reglas/motor";
 import { politicaDemo } from "./reglas/politica";
 import type { Estado } from "./ui/estado";
+import { detectarIdioma, TEXTOS, type Idioma } from "./ui/textos";
 import { vistaApp } from "./ui/vista";
 
 interface Motor {
@@ -32,12 +33,21 @@ entrada.accept = "image/jpeg,image/png";
 entrada.hidden = true;
 document.body.append(entrada);
 
-function estadoInicial(previo?: Pick<Estado, "modo" | "errorConfig" | "appCheck" | "iaLocal">): Estado {
+function guardado(): string | null {
+  try {
+    return localStorage.getItem("oki-idioma");
+  } catch {
+    return null;
+  }
+}
+
+function estadoInicial(previo?: Pick<Estado, "modo" | "errorConfig" | "appCheck" | "iaLocal" | "idioma">): Estado {
   return {
     cobros: cobrosDemo(),
     clavesUsadas: [],
     seleccionado: "DEMO-001",
     modo: previo?.modo ?? "local_o_nube",
+    idioma: previo?.idioma ?? detectarIdioma(location.search, guardado(), navigator.language),
     errorConfig: previo?.errorConfig ?? null,
     appCheck: previo?.appCheck ?? "sin_configurar",
     iaLocal: previo?.iaLocal ?? { fase: "sin_preparar" },
@@ -73,8 +83,8 @@ async function construirMotor(): Promise<void> {
     VITE_APPCHECK_DEBUG_TOKEN: import.meta.env.DEV ? import.meta.env.VITE_APPCHECK_DEBUG_TOKEN : undefined,
   };
   const resultado = iniciarFirebase(env, import.meta.env.DEV);
-  if ("error" in resultado) {
-    estado.errorConfig = resultado.error;
+  if ("faltan" in resultado) {
+    estado.errorConfig = resultado.faltan;
     return;
   }
   estado.appCheck = resultado.appCheck;
@@ -96,7 +106,16 @@ async function construirMotor(): Promise<void> {
 }
 
 function render(): void {
+  document.documentElement.lang = estado.idioma;
+  document.title = estado.idioma === "es" ? "OKI · Tú apruebas" : "OKI · You approve";
   contenedor.innerHTML = vistaApp(estado);
+}
+
+/** On narrow screens the work panel is below the list: bring it into view after an action. */
+function mostrarTrabajo(): void {
+  if (!window.matchMedia("(max-width: 919px)").matches) return;
+  const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("t-trabajo")?.scrollIntoView({ block: "start", behavior: reducido ? "auto" : "smooth" });
 }
 
 function cobroSeleccionado() {
@@ -118,10 +137,11 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
     nombreArchivo: nombre,
     vistaPrevia: URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipoMime })),
     fase: motor ? "leyendo" : "error",
-    ...(motor ? {} : { error: estado.errorConfig ?? "La app todavía se está iniciando. Intenta de nuevo." }),
+    ...(motor ? {} : { error: estado.errorConfig ? TEXTOS[estado.idioma].faltaConfig(estado.errorConfig) : TEXTOS[estado.idioma].iniciando }),
     aprobado: false,
   };
   render();
+  mostrarTrabajo();
   if (!motor) return;
   try {
     const resultado = await motor.lector(estado.modo).leer(bytes);
@@ -130,15 +150,16 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
     estado.analisis = { ...estado.analisis, fase: "listo", resultado, evaluacion: evaluarComprobante(resultado.lectura, actual, politicaDemo, estado.clavesUsadas) };
   } catch (error: unknown) {
     if (mi !== ticket || !estado.analisis) return;
-    const texto =
-      error instanceof ErrorLector && error.codigo === "imagen_invalida"
-        ? "Solo se aceptan fotos JPEG o PNG de hasta 8 MB."
-        : error instanceof ErrorLector && error.codigo === "respuesta_invalida"
-          ? "La IA no devolvió una lectura válida. Intenta de nuevo con otra foto."
-          : error instanceof ErrorLector && error.codigo === "proveedor_fallo"
-            ? `${explicarFallo(error.message)} Detalle técnico: ${error.message}`
-            : "No se pudo leer el comprobante.";
-    estado.analisis = { ...estado.analisis, fase: "error", error: texto };
+    const t = TEXTOS[estado.idioma];
+    let texto = t.errGenerico;
+    let detalleTecnico: string | undefined;
+    if (error instanceof ErrorLector && error.codigo === "imagen_invalida") texto = t.errImagen;
+    else if (error instanceof ErrorLector && error.codigo === "respuesta_invalida") texto = t.errRespuesta;
+    else if (error instanceof ErrorLector && error.codigo === "proveedor_fallo") {
+      texto = t.fallo[clasificarFallo(error.message)];
+      detalleTecnico = error.message;
+    }
+    estado.analisis = { ...estado.analisis, fase: "error", error: texto, ...(detalleTecnico ? { detalleTecnico } : {}) };
   }
   render();
 }
@@ -166,6 +187,7 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
       estado.analisis = null;
       estado.mensaje = null;
       render();
+      mostrarTrabajo();
       return;
     }
     case "modo": {
@@ -240,6 +262,19 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
       } catch {
         /* clipboard may be blocked; the text stays on screen */
       }
+      return;
+    }
+    case "idioma": {
+      const i = el.dataset["idioma"];
+      if (i !== "es" && i !== "en") return;
+      estado.idioma = i as Idioma;
+      document.documentElement.lang = i;
+      try {
+        localStorage.setItem("oki-idioma", i);
+      } catch {
+        /* storage may be blocked: the choice just is not remembered */
+      }
+      render();
       return;
     }
     case "reiniciar":
