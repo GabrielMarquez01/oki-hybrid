@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { bytesABase64, ErrorLector, interpretarRespuesta, MAX_BYTES_IMAGEN, quitarValla, tipoDeImagen } from "./parser";
+
+const buena = { monto: 1307.47, fecha: "2026-11-16", banco: "Banco Ejemplo", clave_rastreo: "DEMO2026111600000", confianza: 0.93 };
+const rechaza = (texto: string) => expect(() => interpretarRespuesta(texto)).toThrowError(expect.objectContaining({ codigo: "respuesta_invalida" }));
+
+describe("interpretarRespuesta (simulated model answers)", () => {
+  it("maps a valid answer to the reading", () => {
+    expect(interpretarRespuesta(JSON.stringify(buena))).toEqual({
+      monto: 1307.47,
+      fecha: "2026-11-16",
+      banco: "Banco Ejemplo",
+      claveRastreo: "DEMO2026111600000",
+      confianza: 0.93,
+    });
+  });
+  it("accepts an answer wrapped in one ```json fence", () => {
+    expect(interpretarRespuesta("```json\n" + JSON.stringify(buena) + "\n```").monto).toBe(1307.47);
+  });
+  it("turns what the model could not read (0 and empty strings) into null, never into a guess", () => {
+    const r = interpretarRespuesta(JSON.stringify({ monto: 0, fecha: "", banco: "  ", clave_rastreo: "", confianza: 0.2 }));
+    expect(r).toEqual({ monto: null, fecha: null, banco: null, claveRastreo: null, confianza: 0.2 });
+  });
+  it("turns a date that is not a real YYYY-MM-DD date into null", () => {
+    for (const fecha of ["16/11/2026", "2026-13-45", "2026-02-30", "mañana", "2026-11-16T10:00:00Z"]) {
+      expect(interpretarRespuesta(JSON.stringify({ ...buena, fecha })).fecha).toBeNull();
+    }
+  });
+  it("trims text fields", () => {
+    const r = interpretarRespuesta(JSON.stringify({ ...buena, banco: "  Banco Ejemplo ", clave_rastreo: " X1 " }));
+    expect([r.banco, r.claveRastreo]).toEqual(["Banco Ejemplo", "X1"]);
+  });
+  it("ignores extra keys", () => {
+    expect(interpretarRespuesta(JSON.stringify({ ...buena, extra: 1 })).monto).toBe(1307.47);
+  });
+  it("rejects what is not valid JSON, not an object, or wrongly typed", () => {
+    rechaza("no es json");
+    rechaza("");
+    rechaza("[]");
+    rechaza("null");
+    rechaza('"texto"');
+    rechaza(JSON.stringify({ ...buena, monto: "1307.47" }));
+    rechaza(JSON.stringify({ ...buena, monto: -5 }));
+    rechaza(JSON.stringify({ ...buena, monto: null }));
+    rechaza(JSON.stringify({ ...buena, fecha: 20261116 }));
+    rechaza(JSON.stringify({ ...buena, banco: null }));
+    rechaza(JSON.stringify({ ...buena, clave_rastreo: 123 }));
+    rechaza(JSON.stringify({ ...buena, confianza: 1.2 }));
+    rechaza(JSON.stringify({ ...buena, confianza: -0.1 }));
+    rechaza(JSON.stringify({ ...buena, confianza: "alta" }));
+  });
+  it("rejects a missing key", () => {
+    const { confianza: _omitida, ...sinConfianza } = buena;
+    rechaza(JSON.stringify(sinConfianza));
+    const { clave_rastreo: _omitida2, ...sinClave } = buena;
+    rechaza(JSON.stringify(sinClave));
+  });
+  it("rejects JSON hidden among other text", () => {
+    rechaza("Aquí está: " + JSON.stringify(buena));
+    rechaza(JSON.stringify(buena) + " listo");
+  });
+});
+
+describe("quitarValla (ported from the original reader)", () => {
+  it("removes one fence only", () => {
+    expect(quitarValla("```json\n{\"a\":1}\n```")).toBe('{"a":1}');
+    expect(quitarValla("```\n{\"a\":1}\n```")).toBe('{"a":1}');
+    expect(quitarValla('```json{"a":1}```')).toBe('{"a":1}');
+  });
+  it("leaves everything else untouched", () => {
+    for (const t of ["```jsonBASURA\n{}\n```", "```JSON\n{}\n```", "texto ```json\n{}\n```", "```json\n{}\n``` despues", "```json\n{}\n```\n```json\n{}\n```", "```json\n{}"]) {
+      expect(quitarValla(t)).toBe(t.trim());
+    }
+  });
+});
+
+describe("tipoDeImagen (JPEG/PNG only, decided by magic bytes)", () => {
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]);
+  const jpeg = new Uint8Array([255, 216, 255, 224, 0, 16]);
+  it("accepts PNG and JPEG", () => {
+    expect(tipoDeImagen(png)).toBe("image/png");
+    expect(tipoDeImagen(jpeg)).toBe("image/jpeg");
+  });
+  it("rejects GIF, WebP, PDF, text, empty and oversized files", () => {
+    const rechazar = (b: Uint8Array) => expect(() => tipoDeImagen(b)).toThrowError(expect.objectContaining({ codigo: "imagen_invalida" }));
+    rechazar(new Uint8Array([71, 73, 70, 56, 57, 97]));
+    rechazar(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]));
+    rechazar(new Uint8Array([37, 80, 68, 70, 45]));
+    rechazar(new TextEncoder().encode("hola"));
+    rechazar(new Uint8Array(0));
+    const grande = new Uint8Array(MAX_BYTES_IMAGEN + 1);
+    grande.set(png);
+    rechazar(grande);
+  });
+  it("is an ErrorLector", () => {
+    expect(() => tipoDeImagen(new Uint8Array([1, 2, 3]))).toThrow(ErrorLector);
+  });
+});
+
+describe("bytesABase64", () => {
+  it("round-trips, including buffers larger than the chunk size", () => {
+    const bytes = new Uint8Array(100_000).map((_, i) => (i * 7) % 256);
+    expect(new Uint8Array(Buffer.from(bytesABase64(bytes), "base64"))).toEqual(bytes);
+  });
+});
