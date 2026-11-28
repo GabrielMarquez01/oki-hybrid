@@ -1,5 +1,5 @@
 oki-hybrid
-Copyright 2026 the oki-hybrid authors
+Copyright 2026 Gabriel Marquez
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
@@ -27,6 +27,9 @@ circuit breaker, the previous AI reader and its SDK, payment-provider integratio
 public/ejemplos/spei-1.png, spei-2.png, spei-5.png, spei-6.png are fictitious receipts ("Documento ficticio para
 pruebas") generated for OKI's test fixtures (fixtures/comprobantes-ficticios, same commit). No real person, account or
 bank data. All charges and clients in the demo ledger are invented.
+
+== Trademarks ==
+The OKI name, the OKI logo and the Coli character are not licensed under Apache-2.0; all rights reserved.
 
 == Brand assets ==
 public/brand/* are crops of the "OKI de AsisT" brand sheet (2026-11-09). The names, logos and mascot are the owner's;

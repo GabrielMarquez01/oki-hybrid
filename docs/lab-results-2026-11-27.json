@@ -1,0 +1,495 @@
+{
+  "corrida": {
+    "fecha": "2026-11-27T15:50:14.383Z",
+    "modo": "local_o_nube",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+  },
+  "resumen": {
+    "imagenes": 18,
+    "leidas": 18,
+    "conError": 0,
+    "exactitudPorCampo": {
+      "monto": 1,
+      "fecha": 1,
+      "banco": 1,
+      "clave": 0.9444444444444444
+    },
+    "imagenesTodoCorrecto": 17,
+    "porCamino": {
+      "local": 18,
+      "nube": 0,
+      "no_reportado": 0
+    },
+    "medianaMs": 57076
+  },
+  "filas": [
+    {
+      "id": "spei-1",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111600000"
+      },
+      "camino": "local",
+      "ms": 193180,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO20261116000000",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": false
+      }
+    },
+    {
+      "id": "spei-2",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600001"
+      },
+      "camino": "local",
+      "ms": 32239,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600001",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "spei-3",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111600002"
+      },
+      "camino": "local",
+      "ms": 117706,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111600002",
+        "confianza": 0.9
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "spei-4",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600003"
+      },
+      "camino": "local",
+      "ms": 49466,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600003",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "spei-5",
+      "caso": "clave_repetida",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111600000"
+      },
+      "camino": "local",
+      "ms": 23683,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111600000",
+        "confianza": 1
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "spei-6",
+      "caso": "monto_distinto",
+      "esperado": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600005"
+      },
+      "camino": "local",
+      "ms": 32008,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111600005",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-1",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610000"
+      },
+      "camino": "local",
+      "ms": 201768,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610000",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-2",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610001"
+      },
+      "camino": "local",
+      "ms": 86941,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610001",
+        "confianza": 0.9
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-3",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610002"
+      },
+      "camino": "local",
+      "ms": 110678,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610002",
+        "confianza": 0.9
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-4",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610003"
+      },
+      "camino": "local",
+      "ms": 97739,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610003",
+        "confianza": 0.9
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-5",
+      "caso": "clave_repetida",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610000"
+      },
+      "camino": "local",
+      "ms": 64686,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111610000",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "oxxo-6",
+      "caso": "monto_distinto",
+      "esperado": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610005"
+      },
+      "camino": "local",
+      "ms": 24363,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111610005",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-1",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620000"
+      },
+      "camino": "local",
+      "ms": 246736,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620000",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-2",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620001"
+      },
+      "camino": "local",
+      "ms": 29635,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1334.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620001",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-3",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620002"
+      },
+      "camino": "local",
+      "ms": 10018,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1361.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620002",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-4",
+      "caso": "buena",
+      "esperado": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620003"
+      },
+      "camino": "local",
+      "ms": 18178,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1388.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620003",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-5",
+      "caso": "clave_repetida",
+      "esperado": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620000"
+      },
+      "camino": "local",
+      "ms": 12217,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1307.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Ejemplo",
+        "claveRastreo": "DEMO2026111620000",
+        "confianza": 0.95
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    },
+    {
+      "id": "captura_banca-6",
+      "caso": "monto_distinto",
+      "esperado": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620005"
+      },
+      "camino": "local",
+      "ms": 148647,
+      "respaldoNube": false,
+      "leido": {
+        "monto": 1306.47,
+        "fecha": "2026-11-16",
+        "banco": "Banco Demo del Valle",
+        "claveRastreo": "DEMO2026111620005",
+        "confianza": 1
+      },
+      "aciertos": {
+        "monto": true,
+        "fecha": true,
+        "banco": true,
+        "clave": true
+      }
+    }
+  ]
+}
