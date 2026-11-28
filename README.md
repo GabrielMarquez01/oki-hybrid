@@ -40,7 +40,7 @@ Only a receipt that passes all four can be approved, and the key check runs agai
 
 ## Try it
 
-**Live demo:** link added after deploy. Open it in **desktop Chrome 139 or newer**.
+**Live demo:** https://oki-hybrid.web.app . Open it in **desktop Chrome 139 or newer**.
 
 1. Press **Prepare on-device AI** (first time only; Chrome downloads its model).
 2. With DEMO-001 selected, use **Sample 1**: the AI reads, the rules give a verdict, you approve.
