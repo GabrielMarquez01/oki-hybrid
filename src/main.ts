@@ -3,10 +3,12 @@ import { redactarMensaje, type TipoMensaje } from "./ia/mensaje";
 import type { Camino, ModoIA } from "./lector/lector-hibrido";
 import { crearProveedorFirebase, type Proveedor } from "./proveedor";
 import { clasificarFallo, ErrorLector } from "./lector/parser";
+import { reducirImagen } from "./lector/reducir";
+import { decodificarEnNavegador } from "./lector/reducir-navegador";
 import { cobrosDemo } from "./reglas/libro";
 import { aprobarPago, evaluarComprobante } from "./reglas/motor";
 import { politicaDemo } from "./reglas/politica";
-import type { Estado } from "./ui/estado";
+import { lecturaVigente, type Estado } from "./ui/estado";
 import { detectarIdioma, TEXTOS, type Idioma } from "./ui/textos";
 import { vistaApp } from "./ui/vista";
 
@@ -54,7 +56,8 @@ async function construirProveedor(): Promise<void> {
     const { lectorSimulado, mensajeSimulado } = await import("./ui/simulado");
     const camino: Camino = parametros.get("simulado") === "nube" ? "nube" : parametros.get("simulado") === "local" ? "local" : "no_reportado";
     const lento = Number(parametros.get("lento") ?? 0) || 0;
-    proveedor = { lector: (modo) => lectorSimulado(modo, camino, lento), modeloMensaje: () => mensajeSimulado() };
+    const doble = parametros.get("doble");
+    proveedor = { lector: (modo) => lectorSimulado(modo, camino, lento, doble === "coincide" || doble === "difiere" || doble === "no_leida" ? doble : undefined), modeloMensaje: () => mensajeSimulado() };
     estado.appCheck = "simulado";
     return;
   }
@@ -95,7 +98,7 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
   if (!cobro || cobro.estado === "pagado" || estado.analisis?.fase === "leyendo") return;
   limpiarVistaPrevia();
   const mi = ++ticket;
-  bytesEnCurso = bytes;
+  bytesEnCurso = null; // "use the cloud" has nothing to re-read until this photo is ready (it may still be shrinking)
   estado.mensaje = null;
   estado.analisis = {
     cobroId: cobro.id,
@@ -109,7 +112,23 @@ async function leerArchivo(bytes: Uint8Array, nombre: string, tipoMime: string):
   };
   render();
   mostrarTrabajo();
-  await procesar(bytes, cobro.id, estado.modo, mi);
+  if (!proveedor) return;
+  // A photo over the reader's limit is shrunk here, in the browser, before anything is sent; it is rejected only if it does not fit even then.
+  let aLeer = bytes;
+  try {
+    const r = await reducirImagen(bytes, decodificarEnNavegador);
+    aLeer = r.bytes;
+    if (mi === ticket && estado.analisis && r.reducida) estado.analisis = { ...estado.analisis, reducida: { antes: r.antes, despues: r.despues } };
+  } catch (error: unknown) {
+    if (mi !== ticket || !estado.analisis) return;
+    estado.analisis = { ...estado.analisis, fase: "error", error: TEXTOS[estado.idioma].errImagen };
+    if (!(error instanceof ErrorLector)) estado.analisis.detalleTecnico = error instanceof Error ? error.message : "error";
+    render();
+    return;
+  }
+  if (mi !== ticket) return;
+  bytesEnCurso = aLeer;
+  await procesar(aLeer, cobro.id, estado.modo, mi);
 }
 
 /** Reads `bytes` in `modo` and stores the outcome, unless a newer reading replaced this one in the meantime (`mi`). */
@@ -202,7 +221,7 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
       const cobro = cobroSeleccionado();
       if (!a?.resultado || !cobro || a.aprobado) return;
       try {
-        const { cobro: pagado, claveUsada } = aprobarPago(cobro, a.resultado.lectura, politicaDemo, estado.clavesUsadas);
+        const { cobro: pagado, claveUsada } = aprobarPago(cobro, lecturaVigente(a) ?? a.resultado.lectura, politicaDemo, estado.clavesUsadas);
         estado.cobros = estado.cobros.map((c) => (c.id === pagado.id ? pagado : c));
         estado.clavesUsadas = [...estado.clavesUsadas, claveUsada];
         estado.analisis = { ...a, aprobado: true };
@@ -210,9 +229,21 @@ async function ejecutar(accion: string, el: HTMLElement): Promise<void> {
         await redactar("confirmacion_pago", pagado.id);
       } catch {
         // The rules no longer clear it (e.g. the same key was approved meanwhile): re-evaluate and show why.
-        estado.analisis = { ...a, evaluacion: evaluarComprobante(a.resultado.lectura, cobro, politicaDemo, estado.clavesUsadas) };
+        estado.analisis = { ...a, evaluacion: evaluarComprobante(lecturaVigente(a) ?? a.resultado.lectura, cobro, politicaDemo, estado.clavesUsadas) };
         render();
       }
+      return;
+    }
+    case "confirmar_clave": {
+      // The two readings of the key did not match: the owner confirms or corrects it, and the rules run again on that key.
+      const a = estado.analisis;
+      const cobro = cobroSeleccionado();
+      const campo = document.getElementById("clave-confirmada");
+      const clave = campo instanceof HTMLInputElement ? campo.value.trim() : "";
+      if (!a?.resultado || !cobro || a.aprobado || clave === "" || clave.length > 64) return;
+      const confirmada = { ...a, claveConfirmada: clave };
+      estado.analisis = { ...confirmada, evaluacion: evaluarComprobante(lecturaVigente(confirmada) ?? a.resultado.lectura, cobro, politicaDemo, estado.clavesUsadas) };
+      render();
       return;
     }
     case "usar_nube": {

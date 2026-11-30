@@ -97,17 +97,40 @@ export function interpretarRespuesta(texto: string): LecturaComprobante {
   };
 }
 
+/**
+ * The second, independent reading of the tracking key (a call that asks for the key only): `{ clave_rastreo: string }`.
+ * Empty string = not read = null. Anything outside that shape is `respuesta_invalida`, like the main reading.
+ */
+export function interpretarClave(texto: string): string | null {
+  let crudo: unknown;
+  try {
+    crudo = JSON.parse(quitarValla(texto));
+  } catch {
+    throw new ErrorLector("respuesta_invalida");
+  }
+  if (typeof crudo !== "object" || crudo === null || Array.isArray(crudo)) throw new ErrorLector("respuesta_invalida");
+  const clave = (crudo as Record<string, unknown>)["clave_rastreo"];
+  if (typeof clave !== "string") throw new ErrorLector("respuesta_invalida");
+  return textoONulo(clave);
+}
+
 export const TIPOS_IMAGEN = ["image/jpeg", "image/png"] as const;
 export type TipoImagen = (typeof TIPOS_IMAGEN)[number];
+/** What is sent to the model: bigger photos are shrunk in the browser first (see reducir.ts). */
 export const MAX_BYTES_IMAGEN = 8 * 1024 * 1024;
 
-/** Only JPEG and PNG (what on-device inference supports), decided by the file's magic bytes, up to 8 MB. */
-export function tipoDeImagen(bytes: Uint8Array): TipoImagen {
-  if (bytes.length === 0 || bytes.length > MAX_BYTES_IMAGEN) throw new ErrorLector("imagen_invalida");
+/** JPEG or PNG, decided by the file's magic bytes only (no size check). */
+export function tipoPorFirma(bytes: Uint8Array): TipoImagen {
   const png = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b);
   if (png) return "image/png";
   if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
   throw new ErrorLector("imagen_invalida");
+}
+
+/** Only JPEG and PNG (what on-device inference supports), decided by the file's magic bytes, up to 8 MB. */
+export function tipoDeImagen(bytes: Uint8Array): TipoImagen {
+  if (bytes.length === 0 || bytes.length > MAX_BYTES_IMAGEN) throw new ErrorLector("imagen_invalida");
+  return tipoPorFirma(bytes);
 }
 
 export function bytesABase64(bytes: Uint8Array): string {

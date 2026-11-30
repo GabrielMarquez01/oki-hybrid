@@ -10,7 +10,7 @@ import {
   type AI,
   type GenerativeModel,
 } from "firebase/ai";
-import { bytesABase64, ErrorLector, interpretarRespuesta, tipoDeImagen } from "./parser";
+import { bytesABase64, ErrorLector, interpretarClave, interpretarRespuesta, tipoDeImagen } from "./parser";
 import type { LecturaComprobante } from "../reglas/motor";
 
 /** The three ways the UI can run inference. `solo_local` is the "private" switch. */
@@ -54,6 +54,33 @@ export const INSTRUCCION_LECTURA =
   "confianza (your confidence from 0 to 1 that every field above is correct). " +
   "Never guess: if a field is not clearly visible, leave it empty and lower confianza.";
 
+// Second reading of the tracking key only. A model call keeps ONE response constraint for its whole life (the on-device
+// one is fixed when the model object is created), so the key-only question has its own model object, built with the SAME
+// inference mode as the main reading (see `crearModeloClave`).
+export const ESQUEMA_CLAVE = Schema.object({
+  properties: {
+    clave_rastreo: Schema.string({ description: "Tracking key (clave de rastreo) exactly as printed. Empty string if not visible" }),
+  },
+});
+
+export const INSTRUCCION_CLAVE =
+  "You are reading a photo or screenshot of a Mexican bank transfer receipt (SPEI) from a small-business demo. " +
+  "Return ONLY a JSON object with one key: " +
+  "clave_rastreo (the tracking key, called 'clave de rastreo', copied character by character exactly as printed; empty string if not clearly visible). " +
+  "Do not read or return anything else. Never guess: if the key is not clearly visible, leave it empty.";
+
+/** Same inference mode and cloud model as `crearModeloLector`; the only difference is the response schema (the key alone). */
+export function crearModeloClave(ai: AI, modo: ModoIA, modeloNube: string = MODELO_NUBE_PREDETERMINADO): GenerativeModel {
+  return getGenerativeModel(ai, {
+    mode: MODO_SDK[modo],
+    inCloudParams: {
+      model: modeloNube,
+      generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA_CLAVE },
+    },
+    onDeviceParams: { promptOptions: { responseConstraint: ESQUEMA_CLAVE } },
+  });
+}
+
 export function crearModeloLector(ai: AI, modo: ModoIA, modeloNube: string = MODELO_NUBE_PREDETERMINADO): GenerativeModel {
   return getGenerativeModel(ai, {
     mode: MODO_SDK[modo],
@@ -80,6 +107,17 @@ export interface ResultadoLectura {
   textoCrudo: string;
   /** Set when the on-device attempt threw and the cloud model answered instead (the message of the on-device error). */
   respaldoNube?: string;
+  /** Set when the second reading of the key failed (provider error or an answer outside the schema): `lectura.claveSegunda` is then null. */
+  claveSegundaError?: string;
+}
+
+/**
+ * Models for the second, key-only reading, built with the same modes as the main ones. `respaldoNube` (cloud only, only in
+ * "on-device if possible" mode) is used when the main reading itself had to go to the cloud backup.
+ */
+export interface ModelosClave {
+  principal: ModeloIA;
+  respaldoNube?: ModeloIA;
 }
 
 export interface LectorHibrido {
@@ -94,16 +132,41 @@ export interface LectorHibrido {
  * failed with an error that did not come from Firebase AI Logic itself: those come from Chrome's on-device model
  * (the SDK does not fall back to the cloud when an on-device call throws). A failure that is an `AIError`
  * (cloud, App Check, network, private mode) is never retried, so nothing is sent twice.
+ *
+ * `claves` (the key-only models) turns on the SECOND, independent reading of the tracking key: after the main reading,
+ * when it found a key, the same image goes once more with a prompt that asks for the key alone, in the same inference
+ * mode (private mode stays on the device: the key models carry the same mode, and nothing here forces the cloud). The
+ * result goes in `lectura.claveSegunda`; the rules compare the two. If the second reading fails it is `null` and the
+ * rules ask the owner to check the key: a failed second reading is never taken as "same".
  */
 export function crearLector(
   modelo: ModeloIA,
   modo: ModoIA,
   ahora: () => number = () => performance.now(),
   respaldoNube?: ModeloIA,
+  claves?: ModelosClave,
 ): LectorHibrido {
   const generar = async (m: ModeloIA, partes: Parameters<ModeloIA["generateContent"]>[0]) => {
     const resultado = await m.generateContent(partes);
     return { texto: resultado.response.text(), fuente: resultado.response.inferenceSource };
+  };
+  const mensajeDe = (error: unknown, vacio: string): string => (error instanceof Error ? error.message : vacio);
+  /** One call on `principal`; in "on-device if possible" mode, one retry on `nube` if the failure came from the on-device model. */
+  const conRespaldo = async (principal: ModeloIA, nube: ModeloIA | undefined, partes: Parameters<ModeloIA["generateContent"]>[0]) => {
+    try {
+      return { ...(await generar(principal, partes)), respaldo: undefined as string | undefined };
+    } catch (error: unknown) {
+      const deLaNube = error instanceof AIError;
+      if (modo !== "local_o_nube" || nube === undefined || deLaNube) {
+        throw new ErrorLector("proveedor_fallo", mensajeDe(error, "Error desconocido del proveedor"));
+      }
+      const respaldo = mensajeDe(error, "Error desconocido del modelo local");
+      try {
+        return { ...(await generar(nube, partes)), respaldo };
+      } catch (segundo: unknown) {
+        throw new ErrorLector("proveedor_fallo", mensajeDe(segundo, "Error desconocido del proveedor"));
+      }
+    }
   };
   return {
     modo,
@@ -111,29 +174,30 @@ export function crearLector(
     async leer(bytes) {
       const mimeType = tipoDeImagen(bytes);
       const inicio = ahora();
-      const partes = [INSTRUCCION_LECTURA, { type: "inlineData" as const, inlineData: { mimeType, data: bytesABase64(bytes) } }];
-      let respuesta: { texto: string; fuente: string | undefined };
-      let respaldo: string | undefined;
-      try {
-        respuesta = await generar(modelo, partes);
-      } catch (error: unknown) {
-        const deLaNube = error instanceof AIError;
-        if (modo !== "local_o_nube" || respaldoNube === undefined || deLaNube) {
-          throw new ErrorLector("proveedor_fallo", error instanceof Error ? error.message : "Error desconocido del proveedor");
-        }
-        respaldo = error instanceof Error ? error.message : "Error desconocido del modelo local";
+      const imagen = { type: "inlineData" as const, inlineData: { mimeType, data: bytesABase64(bytes) } };
+      const primera = await conRespaldo(modelo, respaldoNube, [INSTRUCCION_LECTURA, imagen]);
+      let lectura = interpretarRespuesta(primera.texto);
+      let claveSegundaError: string | undefined;
+      if (claves !== undefined && lectura.claveRastreo !== null) {
+        // Same path as the main reading: its inference mode, or the cloud if that reading had to go to the cloud because the
+        // on-device model threw. The second reading never adds a cloud retry of its own: if it fails, the key is "to check".
+        const m = primera.respaldo === undefined ? claves.principal : claves.respaldoNube;
         try {
-          respuesta = await generar(respaldoNube, partes);
-        } catch (segundo: unknown) {
-          throw new ErrorLector("proveedor_fallo", segundo instanceof Error ? segundo.message : "Error desconocido del proveedor");
+          if (m === undefined) throw new ErrorLector("proveedor_fallo", "No hay modelo para la segunda lectura de la clave");
+          const segunda = await generar(m, [INSTRUCCION_CLAVE, imagen]);
+          lectura = { ...lectura, claveSegunda: interpretarClave(segunda.texto) };
+        } catch (error: unknown) {
+          claveSegundaError = mensajeDe(error, "Error desconocido en la segunda lectura de la clave");
+          lectura = { ...lectura, claveSegunda: null };
         }
       }
       return {
-        lectura: interpretarRespuesta(respuesta.texto),
-        camino: caminoDe(respuesta.fuente),
+        lectura,
+        camino: caminoDe(primera.fuente),
         ms: Math.round(ahora() - inicio),
-        textoCrudo: respuesta.texto,
-        ...(respaldo === undefined ? {} : { respaldoNube: respaldo }),
+        textoCrudo: primera.texto,
+        ...(primera.respaldo === undefined ? {} : { respaldoNube: primera.respaldo }),
+        ...(claveSegundaError === undefined ? {} : { claveSegundaError }),
       };
     },
   };

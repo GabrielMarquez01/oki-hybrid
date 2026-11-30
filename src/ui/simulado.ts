@@ -18,8 +18,12 @@ async function huella(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 8);
 }
 
-/** `lentoMs`: pretend the on-device reading is slow (as measured: 25 to 185 s on a memory-starved machine). */
-export function lectorSimulado(modo: ModoIA, camino: Camino, lentoMs = 0): LectorHibrido {
+/**
+ * `lentoMs`: pretend the on-device reading is slow (as measured: 25 to 185 s on a memory-starved machine).
+ * `doble`: simulate the second reading of the key (`?doble=coincide|difiere|no_leida`). "difiere" reproduces the measured
+ * slip: the main reading has an extra "0" and the key-only reading is right.
+ */
+export function lectorSimulado(modo: ModoIA, camino: Camino, lentoMs = 0, doble?: "coincide" | "difiere" | "no_leida"): LectorHibrido {
   const enNube = modo === "solo_nube";
   return {
     modo,
@@ -34,7 +38,13 @@ export function lectorSimulado(modo: ModoIA, camino: Camino, lentoMs = 0): Lecto
       const inicio = performance.now();
       await new Promise((r) => setTimeout(r, enNube ? 700 : Math.max(700, lentoMs)));
       const respuesta = RESPUESTAS[await huella(bytes)] ?? { monto: 0, fecha: "", banco: "", clave_rastreo: "", confianza: 0.2 };
-      return { lectura: interpretarRespuesta(JSON.stringify(respuesta)), camino: enNube ? "nube" : camino, ms: Math.round(performance.now() - inicio), textoCrudo: JSON.stringify(respuesta) };
+      let lectura = interpretarRespuesta(JSON.stringify(respuesta));
+      if (doble !== undefined && lectura.claveRastreo !== null) {
+        const correcta = lectura.claveRastreo;
+        if (doble === "difiere") lectura = { ...lectura, claveRastreo: correcta + "0", claveSegunda: correcta };
+        else lectura = { ...lectura, claveSegunda: doble === "coincide" ? correcta : null };
+      }
+      return { lectura, camino: enNube ? "nube" : camino, ms: Math.round(performance.now() - inicio), textoCrudo: JSON.stringify(respuesta) };
     },
   };
 }

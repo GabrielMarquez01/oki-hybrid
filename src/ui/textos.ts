@@ -52,8 +52,14 @@ const es = {
   detalle: (d: Detalle): string => {
     switch (d.tipo) {
       case "confianza": return `Confianza ${d.valor.toFixed(2)} (mínimo ${d.minimo.toFixed(2)}).`;
-      case "clave_libre": return "La clave de rastreo no se había usado.";
+      case "clave_libre": return d.doble ? "La clave de rastreo se leyó dos veces, las dos coinciden y no se había usado." : "La clave de rastreo no se había usado.";
       case "clave_usada": return `La clave ${d.clave} ya se usó en otro comprobante aprobado.`;
+      case "clave_por_revisar":
+        return (d.segunda === null
+          ? `La segunda lectura de la clave no devolvió nada (primera lectura: ${d.primera}). Compárala con la foto.`
+          : `Las dos lecturas de la clave no coinciden: ${d.primera} y ${d.segunda}. Compáralas con la foto.`) +
+          (d.coincideUsada ? " Una de las dos ya se usó en otro comprobante aprobado." : "");
+      case "clave_confirmada": return `Clave ${d.clave} confirmada por ti.`;
       case "clave_ilegible": return "No se leyó la clave de rastreo: no se puede comprobar que no se haya usado antes.";
       case "fecha": return d.dias <= d.maximo
         ? `Fecha ${d.fecha}: a ${d.dias} día(s) del vencimiento (máximo ${d.maximo}).`
@@ -70,6 +76,7 @@ const es = {
     lectura_incompleta: "No se alcanzó a leer algún dato clave del comprobante.",
     confianza_baja: "La lectura no es lo bastante segura.",
     clave_ya_usada: "Este comprobante ya se usó: tiene la misma clave de rastreo que uno aprobado.",
+    clave_por_revisar: "La clave de rastreo se leyó dos veces y no coincide: revísala.",
     fecha_fuera_de_ventana: "La fecha del comprobante no corresponde a este cobro.",
     monto_distinto_al_saldo: "El monto del comprobante no coincide con el saldo del cobro.",
   } satisfies Record<Motivo, string>,
@@ -77,13 +84,20 @@ const es = {
   faltaAprobacion: " Falta tu aprobación.",
   sospechoso: (motivo: string) => `Sospechoso: ${motivo} No se puede aprobar.`,
   revisaComprobante: "revisa el comprobante.",
+  revisarClave: "Revisar clave: las dos lecturas no coinciden. Confirma o corrige la clave para poder aprobar.",
+  claveRevisarTitulo: "Revisar la clave de rastreo",
+  claveRevisarAyuda: "Compárala con la foto. Si hace falta, corrígela; al confirmarla, las reglas se vuelven a aplicar.",
+  clavePrimera: "Primera lectura",
+  claveSegunda: "Segunda lectura (solo la clave)",
+  claveCampo: "Clave de rastreo según la foto",
+  claveConfirmar: "Confirmar esta clave",
   pasos: ["Cobro", "Comprobante", "Lectura", "Reglas", "Tú apruebas", "Mensaje"],
   pasosEtiqueta: "Pasos",
   comprobanteTitulo: "Comprobante",
   elegirCobro: "Elige un cobro de la lista para empezar.",
   yaPagado: "Este cobro ya está pagado.",
   suba: (cliente: string, monto: string) => `Sube la foto del comprobante de ${cliente} (${monto}).`,
-  subaNota: "JPEG o PNG, hasta 8 MB. Arrástrala aquí o elige un archivo. Solo comprobantes ficticios.",
+  subaNota: "JPEG o PNG. Si pesa más de 8 MB, se reduce en este navegador antes de leerla. Arrástrala aquí o elige un archivo. Solo comprobantes ficticios.",
   elegirFoto: "Elegir foto",
   recordatorio: "Redactar recordatorio",
   sinComprobante: "¿Sin comprobante? Usa uno de ejemplo (ficticio):",
@@ -111,7 +125,8 @@ const es = {
   mensajeEnEspanol: "El mensaje al cliente se redacta en español.",
   avisoMensaje: (a: { tipo: "inutilizable" } | { tipo: "fallo"; detalle: string }) =>
     (a.tipo === "inutilizable" ? "La respuesta del modelo no se pudo usar." : `El modelo no respondió (${a.detalle}).`) + " Se usó la plantilla fija.",
-  errImagen: "Solo se aceptan fotos JPEG o PNG de hasta 8 MB.",
+  errImagen: "Esa imagen no sirvió: solo JPEG o PNG, y si pesa más de 8 MB tiene que poder reducirse por debajo de ese tamaño.",
+  fotoReducida: (antes: string, despues: string) => `La foto pesaba ${antes} MB y se redujo a ${despues} MB en este navegador antes de leerla.`,
   errRespuesta: "La IA no devolvió una lectura válida. Intenta de nuevo con otra foto.",
   errGenerico: "No se pudo leer el comprobante.",
   detalleTecnico: "Detalle técnico",
@@ -181,8 +196,14 @@ const en: Textos = {
   detalle: (d) => {
     switch (d.tipo) {
       case "confianza": return `Confidence ${d.valor.toFixed(2)} (minimum ${d.minimo.toFixed(2)}).`;
-      case "clave_libre": return "The tracking key had not been used.";
+      case "clave_libre": return d.doble ? "The tracking key was read twice, both readings match, and it had not been used." : "The tracking key had not been used.";
       case "clave_usada": return `Key ${d.clave} was already used by another approved receipt.`;
+      case "clave_por_revisar":
+        return (d.segunda === null
+          ? `The second reading of the key returned nothing (first reading: ${d.primera}). Compare it with the photo.`
+          : `The two readings of the key do not match: ${d.primera} and ${d.segunda}. Compare them with the photo.`) +
+          (d.coincideUsada ? " One of them was already used by another approved receipt." : "");
+      case "clave_confirmada": return `Key ${d.clave} confirmed by you.`;
       case "clave_ilegible": return "The tracking key was not readable, so reuse cannot be checked.";
       case "fecha": return d.dias <= d.maximo
         ? `Date ${d.fecha}: ${d.dias} day(s) from the due date (maximum ${d.maximo}).`
@@ -199,6 +220,7 @@ const en: Textos = {
     lectura_incompleta: "A key field of the receipt could not be read.",
     confianza_baja: "The reading is not reliable enough.",
     clave_ya_usada: "This receipt was already used: same tracking key as an approved one.",
+    clave_por_revisar: "The tracking key was read twice and the readings do not match: check it.",
     fecha_fuera_de_ventana: "The receipt date does not match this charge.",
     monto_distinto_al_saldo: "The receipt amount does not match the charge's balance.",
   },
@@ -206,13 +228,20 @@ const en: Textos = {
   faltaAprobacion: " Your approval is missing.",
   sospechoso: (motivo) => `Suspicious: ${motivo} It cannot be approved.`,
   revisaComprobante: "check the receipt.",
+  revisarClave: "Check the key: the two readings do not match. Confirm or correct the key to be able to approve.",
+  claveRevisarTitulo: "Check the tracking key",
+  claveRevisarAyuda: "Compare it with the photo. Correct it if needed; once you confirm it, the rules run again.",
+  clavePrimera: "First reading",
+  claveSegunda: "Second reading (key only)",
+  claveCampo: "Tracking key as shown in the photo",
+  claveConfirmar: "Confirm this key",
   pasos: ["Charge", "Receipt", "Reading", "Rules", "You approve", "Message"],
   pasosEtiqueta: "Steps",
   comprobanteTitulo: "Receipt",
   elegirCobro: "Pick a charge from the list to start.",
   yaPagado: "This charge is already paid.",
   suba: (cliente, monto) => `Upload the receipt photo from ${cliente} (${monto}).`,
-  subaNota: "JPEG or PNG, up to 8 MB. Drag it here or choose a file. Fictitious receipts only.",
+  subaNota: "JPEG or PNG. If it is over 8 MB it is shrunk in this browser before reading. Drag it here or choose a file. Fictitious receipts only.",
   elegirFoto: "Choose photo",
   recordatorio: "Draft a reminder",
   sinComprobante: "No receipt at hand? Use a sample (fictitious):",
@@ -239,7 +268,8 @@ const en: Textos = {
   copiado: "Copied",
   mensajeEnEspanol: "The client message is drafted in Spanish.",
   avisoMensaje: (a) => (a.tipo === "inutilizable" ? "The model's answer could not be used." : `The model did not answer (${a.detalle}).`) + " The fixed template was used.",
-  errImagen: "Only JPEG or PNG photos up to 8 MB are accepted.",
+  errImagen: "That image could not be used: only JPEG or PNG, and if it is over 8 MB it has to shrink below that size.",
+  fotoReducida: (antes, despues) => `The photo was ${antes} MB and was shrunk to ${despues} MB in this browser before reading.`,
   errRespuesta: "The AI did not return a valid reading. Try again with another photo.",
   errGenerico: "The receipt could not be read.",
   detalleTecnico: "Technical detail",

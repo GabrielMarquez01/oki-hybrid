@@ -149,6 +149,12 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; }
 .idioma button { border: 0; background: none; padding: 6px 14px; font-weight: 700; color: var(--violet); }
 .idioma button.sel { background: var(--violet); color: #fff; }
 .veredicto + .bloque, .acciones + .bloque { margin-top: 18px; }
+.revisar-clave { margin-top: 12px; padding: 12px; border: 1.5px solid var(--violet-line); border-radius: 10px; }
+.revisar-clave h4 { margin: 0 0 4px; }
+.dos-lecturas { display: grid; gap: 6px; margin: 8px 0; }
+.dos-lecturas dt { font-size: 0.85rem; color: var(--muted); }
+.dos-lecturas dd { margin: 0; overflow-wrap: anywhere; }
+.revisar-clave input { flex: 1 1 14rem; min-width: 0; font: inherit; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--violet-line); }
 
 /* Lab page */
 .lab { max-width: 1120px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 14px; }

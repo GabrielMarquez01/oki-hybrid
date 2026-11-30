@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytesABase64, ErrorLector, fechaDeTexto, interpretarRespuesta, MAX_BYTES_IMAGEN, montoDeTexto, quitarValla, tipoDeImagen } from "./parser";
+import { bytesABase64, ErrorLector, fechaDeTexto, interpretarClave, interpretarRespuesta, MAX_BYTES_IMAGEN, montoDeTexto, quitarValla, tipoDeImagen, tipoPorFirma } from "./parser";
 
 const buena = { monto: 1307.47, fecha: "2026-11-16", banco: "Banco Ejemplo", clave_rastreo: "DEMO2026111600000", confianza: 0.93 };
 const rechaza = (texto: string) => expect(() => interpretarRespuesta(texto)).toThrowError(expect.objectContaining({ codigo: "respuesta_invalida" }));
@@ -148,5 +148,33 @@ describe("fechaDeTexto (date as printed)", () => {
     for (const t of ["", "11/27/2026", "2026/11/27", "27.11.2026", "27/11/26", "00/00/0000", "2026-00-10"]) {
       expect(fechaDeTexto(t), t).toBeNull();
     }
+  });
+});
+
+describe("interpretarClave (the key-only second reading)", () => {
+  it("reads the key, trimmed", () => {
+    expect(interpretarClave(JSON.stringify({ clave_rastreo: " DEMO2026111600000 " }))).toBe("DEMO2026111600000");
+    expect(interpretarClave("```json\n" + JSON.stringify({ clave_rastreo: "X1" }) + "\n```")).toBe("X1");
+  });
+  it("an empty or blank key is not read (null), never a guess", () => {
+    expect(interpretarClave(JSON.stringify({ clave_rastreo: "" }))).toBeNull();
+    expect(interpretarClave(JSON.stringify({ clave_rastreo: "   " }))).toBeNull();
+  });
+  it("ignores extra keys but rejects anything outside the shape", () => {
+    expect(interpretarClave(JSON.stringify({ clave_rastreo: "X1", monto: 5 }))).toBe("X1");
+    for (const malo of ["no es json", "", "[]", "null", '"texto"', "{}", JSON.stringify({ clave_rastreo: 123 }), JSON.stringify({ clave_rastreo: null }), JSON.stringify({ clave: "X" })]) {
+      expect(() => interpretarClave(malo), malo).toThrowError(expect.objectContaining({ codigo: "respuesta_invalida" }));
+    }
+  });
+});
+
+describe("tipoPorFirma (type by magic bytes, no size limit)", () => {
+  it("recognises PNG and JPEG whatever the size, and rejects anything else", () => {
+    const png = new Uint8Array(MAX_BYTES_IMAGEN + 10);
+    png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(tipoPorFirma(png)).toBe("image/png");
+    expect(tipoPorFirma(new Uint8Array([255, 216, 255, 224]))).toBe("image/jpeg");
+    expect(() => tipoPorFirma(new Uint8Array([71, 73, 70, 56]))).toThrowError(expect.objectContaining({ codigo: "imagen_invalida" }));
+    expect(() => tipoPorFirma(new Uint8Array(0))).toThrow(ErrorLector);
   });
 });

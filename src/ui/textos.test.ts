@@ -23,6 +23,11 @@ describe("textos: Spanish and English", () => {
     const detalles: Detalle[] = [
       { tipo: "confianza", valor: 0.91, minimo: 0.8 },
       { tipo: "clave_libre" },
+      { tipo: "clave_libre", doble: true },
+      { tipo: "clave_por_revisar", primera: "ABC1230", segunda: "ABC123", coincideUsada: false },
+      { tipo: "clave_por_revisar", primera: "ABC1230", segunda: "ABC123", coincideUsada: true },
+      { tipo: "clave_por_revisar", primera: "ABC123", segunda: null, coincideUsada: false },
+      { tipo: "clave_confirmada", clave: "ABC123" },
       { tipo: "clave_usada", clave: "ABC123" },
       { tipo: "clave_ilegible" },
       { tipo: "fecha", fecha: "2026-11-16", dias: 1, maximo: 7, vencimiento: "2026-11-15" },
@@ -41,6 +46,12 @@ describe("textos: Spanish and English", () => {
       }
     }
     expect(TEXTOS.es.detalle({ tipo: "clave_usada", clave: "ABC123" })).toContain("ABC123");
+    for (const idioma of ["es", "en"] as const) {
+      const t = TEXTOS[idioma].detalle({ tipo: "clave_por_revisar", primera: "ABC1230", segunda: "ABC123", coincideUsada: false });
+      expect(t).toContain("ABC1230");
+      expect(t).toContain("ABC123");
+      expect(TEXTOS[idioma].detalle({ tipo: "clave_por_revisar", primera: "ABC1230", segunda: "ABC123", coincideUsada: true }).length).toBeGreaterThan(t.length);
+    }
     expect(TEXTOS.en.detalle({ tipo: "monto_distinto", leido: 1306.47, saldo: 1307.47 })).toContain("1306.47");
   });
   it("the central button reads «Tú apruebas» / «You approve»", () => {

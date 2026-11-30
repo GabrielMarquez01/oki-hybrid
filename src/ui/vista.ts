@@ -2,7 +2,7 @@
 import { formatoMonto, type Cobro } from "../reglas/libro";
 import type { Evaluacion, LecturaComprobante } from "../reglas/motor";
 import type { ModoIA } from "../lector/lector-hibrido";
-import type { Analisis, Estado, EstadoMensaje } from "./estado";
+import { lecturaVigente, type Analisis, type Estado, type EstadoMensaje } from "./estado";
 import { esc } from "./esc";
 import { TEXTOS, type Idioma, type Textos } from "./textos";
 
@@ -77,7 +77,11 @@ function vistaModo(estado: Estado, t: Textos): string {
   </section>`;
 }
 
-function vistaLectura(l: LecturaComprobante, camino: string, ms: number, respaldo: string | undefined, t: Textos): string {
+function mb(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
+function vistaLectura(l: LecturaComprobante, camino: string, ms: number, respaldo: string | undefined, reducida: Analisis["reducida"], t: Textos): string {
   const fila = (nombre: string, valor: string | null) =>
     `<tr><th scope="row">${esc(nombre)}</th><td>${valor === null ? `<em class="no-leido">${esc(t.noSeLeyo)}</em>` : esc(valor)}</td></tr>`;
   return `<div class="bloque">
@@ -91,6 +95,7 @@ function vistaLectura(l: LecturaComprobante, camino: string, ms: number, respald
     </tbody></table>
     <p class="chico nota">${(ms / 1000).toFixed(1)} ${esc(t.segundos)} · ${esc(t.soloLee)}</p>
     ${respaldo === undefined ? "" : `<p class="chico nota">${esc(t.respaldoNube)} <small>${esc(t.detalleTecnico)}: ${esc(respaldo)}</small></p>`}
+    ${reducida === undefined ? "" : `<p class="chico nota">${esc(t.fotoReducida(mb(reducida.antes), mb(reducida.despues)))}</p>`}
   </div>`;
 }
 
@@ -99,13 +104,32 @@ function vistaReglas(ev: Evaluacion, aprobado: boolean, t: Textos): string {
   const veredicto =
     ev.estado === "por_confirmar"
       ? `<p class="veredicto ok" role="status">${esc(t.reglasOk + (aprobado ? "" : t.faltaAprobacion))}</p>`
-      : `<p class="veredicto alerta" role="status">${esc(t.sospechoso(ev.motivo ? t.motivos[ev.motivo] : t.revisaComprobante))}</p>`;
+      : ev.motivo === "clave_por_revisar"
+        ? `<p class="veredicto alerta" role="status">${esc(t.revisarClave)}</p>`
+        : `<p class="veredicto alerta" role="status">${esc(t.sospechoso(ev.motivo ? t.motivos[ev.motivo] : t.revisaComprobante))}</p>`;
   return `<div class="bloque">
     <h3>${esc(t.reglasTitulo)}</h3>
     <ul class="reglas">${ev.verificaciones
       .map((v) => `<li class="${v.estado}"><span class="ico" aria-hidden="true">${icono[v.estado]}</span><span><strong>${esc(t.tituloVerificacion[v.id])}</strong><small>${esc(t.detalle(v.detalle))}</small></span></li>`)
       .join("")}</ul>
     ${veredicto}
+    ${aprobado ? "" : vistaRevisarClave(ev, t)}
+  </div>`;
+}
+
+/** The two readings of the key did not match: show both and let the owner confirm or correct the key (nothing is approvable before). */
+function vistaRevisarClave(ev: Evaluacion, t: Textos): string {
+  const d = ev.verificaciones.map((v) => v.detalle).find((x) => x.tipo === "clave_por_revisar");
+  if (d?.tipo !== "clave_por_revisar") return "";
+  return `<div class="revisar-clave" role="group" aria-labelledby="t-revisar-clave">
+    <h4 id="t-revisar-clave">${esc(t.claveRevisarTitulo)}</h4>
+    <p class="chico">${esc(t.claveRevisarAyuda)}</p>
+    <dl class="dos-lecturas">
+      <div><dt>${esc(t.clavePrimera)}</dt><dd><code>${esc(d.primera)}</code></dd></div>
+      <div><dt>${esc(t.claveSegunda)}</dt><dd>${d.segunda === null ? `<em class="no-leido">${esc(t.noSeLeyo)}</em>` : `<code>${esc(d.segunda)}</code>`}</dd></div>
+    </dl>
+    <label class="chico" for="clave-confirmada">${esc(t.claveCampo)}</label>
+    <div class="acciones"><input id="clave-confirmada" type="text" value="${esc(d.primera)}" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="primario" data-accion="confirmar_clave">${esc(t.claveConfirmar)}</button></div>
   </div>`;
 }
 
@@ -138,7 +162,8 @@ function vistaAnalisis(a: Analisis, estado: Estado, cobro: Cobro, t: Textos): st
       <div class="acciones"><button class="secundario" data-accion="descartar">${esc(t.otro)}</button></div>`;
   } else if (a.resultado && a.evaluacion) {
     const puede = a.evaluacion.estado === "por_confirmar" && !a.aprobado;
-    cuerpo = `${vistaLectura(a.resultado.lectura, t.caminos[a.resultado.camino], a.resultado.ms, a.resultado.respaldoNube, t)}
+    const lectura = lecturaVigente(a) ?? a.resultado.lectura;
+    cuerpo = `${vistaLectura(lectura, t.caminos[a.resultado.camino], a.resultado.ms, a.resultado.respaldoNube, a.reducida, t)}
       ${vistaReglas(a.evaluacion, a.aprobado, t)}
       ${a.aprobado ? `<p class="veredicto ok" role="status">${esc(t.aprobo(cobro.cliente))}</p>` : ""}
       ${puede ? `<div class="acciones"><button class="primario" data-accion="aprobar">${esc(t.tuApruebas)}</button><button class="secundario" data-accion="descartar">${esc(t.descartar)}</button></div>` : ""}
